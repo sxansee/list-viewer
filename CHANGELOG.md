@@ -3,6 +3,51 @@
 The newest version is first. The section of a version is what the release page shows for it (the list of commits that
 GitHub generates comes below it).
 
+## 2.6.0 — 2026-11-29
+
+### Editing the tags of a song
+- **A screen for the tags.** It opens from the tag button in the top bar of the audio screen (or *Edit tags* in the ⋮
+  menu) and shows the title, the artist, the album, the album artist, the year, the track and the disc with the number of
+  tracks and discs in all, the genre (with suggestions as you type), the composer, a comment, the lyrics and the cover. A
+  field that the format cannot hold is not shown. The arrows at the top go to the previous and the next track of the queue.
+  Leaving with changes that were not saved asks first.
+- **The cover.** Choose a picture from the phone, replace it, remove it, or save the cover of the file as a picture. A JPEG
+  or PNG of reasonable size goes in as it is. Any other picture (a WebP, say), a big one, and one that lies on its side
+  (the way a camera stores it) is turned upright, made at most 1000 pixels on the longer side and stored as a JPEG; a
+  transparent one is put on white first.
+- **Formats:** MP3 (a tag of ID3v2.3 or 2.4 stays as it is, 2.2 becomes 2.3, a file without a tag gets 2.3; an old ID3v1
+  tag is read and never written), M4A, FLAC, OGG and Opus, and WAV (title, artist, album, year, track, genre and comment;
+  a WAV file has no place for a cover).
+- **Fix the encoding.** Old tags of Russian music often read like “Ïåñíÿ”. *Fix…* offers the ways to read the text again
+  (Windows-1251, KOI8-R, DOS CP866, UTF-8 that was read as Latin-1 or as Windows-1251), each with a sample of what it gives;
+  nothing is written until you save. A file that has only an ID3v1 tag is read byte for byte, so this works for it too.
+- **Only what you change is written.** Every other field, frame, picture and block of the file is kept as it was, and the
+  sound is never touched: before a new file replaces the old one, List checks that it holds exactly the same audio, that
+  it reads back with what was asked for and, where the system can tell, that the player of the system finds the same length
+  in it.
+- **Undo.** *Undo* in the message after a save, and *Undo the last save* in the menu, bring the earlier version back (List
+  keeps a copy of the earlier version in its own storage, for the last 8 saves and 400 MB at most). If the file was
+  changed by something else in the meantime, List says so before it goes back.
+- **If a save is cut short.** When the app is stopped or the phone is switched off in the middle of a save, the next time
+  that file is opened List finds out what state it is in and puts it right; if that is not possible it offers to restore
+  the original or to save the original as a file. A save that fails for any reason leaves the file as it was.
+- **The right to change the file.** Android lets List read the files that are opened, not write them. At the first save List
+  asks you to point at that very file in the system file picker (once; Android remembers it). Files that cannot be changed
+  in place (some that another app handed over, or that come from the media library of the phone) get the new tags as a
+  **copy**: *Save a copy…* makes a new file and leaves the original alone.
+- The player lets go of the file while the editor is open and comes back to the same place, waiting for a tap on *play*.
+
+### Updating the project
+- `tools/Update-List.ps1` is safe in a folder that also holds other things. It no longer makes the folder look like the
+  archive (the old version could delete files that were not List's): it checks that the folder is the List repository,
+  copies only the files that are new or changed, deletes nothing outside `app\src`, and with `-DryRun` only shows what it
+  would do. Its backup copies still go to `.backups`.
+
+### Changes inside
+- The window resizes for the keyboard (`windowSoftInputMode="adjustResize"`), so that a field is not hidden under it.
+- New tests (more than 360 in all) cover every format of the tag engine, the safe save with files that fail on purpose, the
+  repair of texts, the form and the way a picture is turned upright.
+
 ## 2.5.1 — 2026-11-24
 
 ### Zooming

@@ -26,6 +26,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,6 +63,11 @@ fun Viewer(uri: Uri, queue: List<String>, onNavigate: (Uri) -> Unit, back: () ->
     var finding by remember { mutableStateOf(false) }
     var found by remember { mutableStateOf("") }
     var options by remember { mutableStateOf(false) }
+    // The file whose tags are being edited (null while the editor is closed). The editor takes the place of the whole screen,
+    // so the player has let go of the file before anything is written; [resume] counts the returns from it, and the player that
+    // comes back waits, at the place where the piece was left, for the person to start it.
+    var tagUri by remember { mutableStateOf<String?>(null) }
+    var resume by remember { mutableIntStateOf(0) }
     // Audio is played together with the rest of its queue: the player moves on by itself and the screen follows it, so the
     // name, the menu and the place that is remembered belong to the piece that is playing, not to the file opened first.
     // [playing] survives the screen being taken away by the system, so the screen comes back to the piece that was playing.
@@ -77,7 +83,7 @@ fun Viewer(uri: Uri, queue: List<String>, onNavigate: (Uri) -> Unit, back: () ->
     var alias by remember(key) { mutableStateOf(store.aliasOf(key)) }
     // Where reading stopped last time (a page, a moment or a place in the text); it is read once, when the file opens.
     // For audio it is the place in the piece the queue starts with: the one opened, or the one that was playing.
-    val start = remember(uri) { store.posOf(key) }
+    val start = remember(uri, resume) { store.posOf(key) }
     val savePos: (Long) -> Unit = { store.setPos(opened, it) }
     val saveCopy = rememberCopySaver()
     val shown = displayName(currentInfo, alias)
@@ -86,7 +92,7 @@ fun Viewer(uri: Uri, queue: List<String>, onNavigate: (Uri) -> Unit, back: () ->
     val mime = currentInfo.mime ?: mimeOf(currentInfo.ext)
     val hasOptions = info.available && (webLike || isPdf || audio)
     // The audio files of the list this one was opened from, to be played one after another.
-    val playlist = remember(uri) {
+    val playlist = remember(uri, resume) {
         if (audio) {
             val aliases = store.list().filter { it.alias != null }.associate { it.uri to it.alias }
             playlistOf(queue = queue, current = key, isAudio = ::isAudioFile, titleOf = { trackTitle(it, aliases[it]) })
@@ -108,7 +114,8 @@ fun Viewer(uri: Uri, queue: List<String>, onNavigate: (Uri) -> Unit, back: () ->
     }
 
     // Back closes the search bar first, then steps back through the pages of an HTML file, then leaves the file.
-    BackHandler {
+    // (While the tag editor is open it has its own.)
+    BackHandler(enabled = tagUri == null) {
         val w = holder.view
         if (finding) {
             w?.clearMatches()
@@ -121,155 +128,187 @@ fun Viewer(uri: Uri, queue: List<String>, onNavigate: (Uri) -> Unit, back: () ->
         }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            shown,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = back) {
-                        Ico(R.drawable.ic_arrow_back, stringResource(R.string.cd_back))
-                    }
-                },
-                actions = {
-                    if (near != null) {
-                        IconButton(
-                            onClick = { near.previous?.let { onNavigate(Uri.parse(it)) } },
-                            enabled = near.previous != null,
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Ico(R.drawable.ic_chevron_left, stringResource(R.string.cd_prev_file))
+    val editing = tagUri
+    if (editing != null) {
+        TagEditorScreen(
+            uri = Uri.parse(editing),
+            near = remember(playlist, editing) { neighbours(playlist.tracks.map { it.uri }, editing) },
+            onSwitch = { tagUri = it },
+            onClose = {
+                // The player comes back to the piece that was edited last.
+                if (playlist.positionOf(editing) > 0) playing = editing
+                tagUri = null
+                resume++
+            }
+        )
+    } else {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                shown,
+                                style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
-                        IconButton(
-                            onClick = { near.next?.let { onNavigate(Uri.parse(it)) } },
-                            enabled = near.next != null,
-                            modifier = Modifier.size(40.dp)
-                        ) {
-                            Ico(R.drawable.ic_chevron_right, stringResource(R.string.cd_next_file))
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = back) {
+                            Ico(R.drawable.ic_arrow_back, stringResource(R.string.cd_back))
                         }
-                    }
-                    if ((webLike || isPdf) && info.available) {
-                        IconButton(onClick = {
-                            if (finding) holder.view?.clearMatches()
-                            finding = !finding
-                            found = ""
-                        }) {
-                            Ico(R.drawable.ic_search, stringResource(R.string.cd_search))
-                        }
-                    }
-                    Box {
-                        IconButton(onClick = { menu = true }) {
-                            Ico(R.drawable.ic_more_vert, stringResource(R.string.cd_more))
-                        }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            if (currentInfo.available) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.action_share)) },
-                                    leadingIcon = { Ico(R.drawable.ic_share) },
-                                    onClick = { menu = false; shareFile(ctx, current, mime) }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.action_open_external)) },
-                                    leadingIcon = { Ico(R.drawable.ic_external) },
-                                    onClick = { menu = false; openExternal(ctx, current, mime) }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.action_save_copy)) },
-                                    leadingIcon = { Ico(R.drawable.ic_download) },
-                                    onClick = { menu = false; saveCopy(current, shown) }
-                                )
+                    },
+                    actions = {
+                        if (near != null) {
+                            IconButton(
+                                onClick = { near.previous?.let { onNavigate(Uri.parse(it)) } },
+                                enabled = near.previous != null,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Ico(R.drawable.ic_chevron_left, stringResource(R.string.cd_prev_file))
                             }
-                            if (hasOptions) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(optionsTitle(audio))) },
-                                    leadingIcon = { Ico(R.drawable.ic_text_size) },
-                                    onClick = { menu = false; options = true }
-                                )
+                            IconButton(
+                                onClick = { near.next?.let { onNavigate(Uri.parse(it)) } },
+                                enabled = near.next != null,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Ico(R.drawable.ic_chevron_right, stringResource(R.string.cd_next_file))
                             }
-                            if (info.route == Route.HTML) {
-                                DropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(
-                                                if (netOn) R.string.action_load_online_off else R.string.action_load_online
+                        }
+                        if (audio && currentInfo.available) {
+                            IconButton(onClick = { tagUri = key }) {
+                                Ico(R.drawable.ic_tag, stringResource(R.string.cd_edit_tags))
+                            }
+                        }
+                        if ((webLike || isPdf) && info.available) {
+                            IconButton(onClick = {
+                                if (finding) holder.view?.clearMatches()
+                                finding = !finding
+                                found = ""
+                            }) {
+                                Ico(R.drawable.ic_search, stringResource(R.string.cd_search))
+                            }
+                        }
+                        Box {
+                            IconButton(onClick = { menu = true }) {
+                                Ico(R.drawable.ic_more_vert, stringResource(R.string.cd_more))
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                if (currentInfo.available) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_share)) },
+                                        leadingIcon = { Ico(R.drawable.ic_share) },
+                                        onClick = { menu = false; shareFile(ctx, current, mime) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_open_external)) },
+                                        leadingIcon = { Ico(R.drawable.ic_external) },
+                                        onClick = { menu = false; openExternal(ctx, current, mime) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_save_copy)) },
+                                        leadingIcon = { Ico(R.drawable.ic_download) },
+                                        onClick = { menu = false; saveCopy(current, shown) }
+                                    )
+                                }
+                                if (hasOptions) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(optionsTitle(audio))) },
+                                        leadingIcon = { Ico(R.drawable.ic_text_size) },
+                                        onClick = { menu = false; options = true }
+                                    )
+                                }
+                                if (info.route == Route.HTML) {
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                stringResource(
+                                                    if (netOn) R.string.action_load_online_off else R.string.action_load_online
+                                                )
                                             )
-                                        )
-                                    },
-                                    leadingIcon = { Ico(R.drawable.ic_globe) },
-                                    onClick = {
-                                        menu = false
-                                        netOn = !netOn
-                                        net.set(netOn)
-                                        holder.view?.reload()
-                                    }
+                                        },
+                                        leadingIcon = { Ico(R.drawable.ic_globe) },
+                                        onClick = {
+                                            menu = false
+                                            netOn = !netOn
+                                            net.set(netOn)
+                                            holder.view?.reload()
+                                        }
+                                    )
+                                }
+                                if (audio && currentInfo.available) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.tag_edit)) },
+                                        leadingIcon = { Ico(R.drawable.ic_tag) },
+                                        onClick = { menu = false; tagUri = key }
+                                    )
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_rename)) },
+                                    leadingIcon = { Ico(R.drawable.ic_edit) },
+                                    onClick = { menu = false; renaming = true }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_move)) },
+                                    leadingIcon = { Ico(R.drawable.ic_folder) },
+                                    onClick = { menu = false; moving = true }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_details)) },
+                                    leadingIcon = { Ico(R.drawable.ic_info) },
+                                    onClick = { menu = false; details = true }
                                 )
                             }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_rename)) },
-                                leadingIcon = { Ico(R.drawable.ic_edit) },
-                                onClick = { menu = false; renaming = true }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_move)) },
-                                leadingIcon = { Ico(R.drawable.ic_folder) },
-                                onClick = { menu = false; moving = true }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_details)) },
-                                leadingIcon = { Ico(R.drawable.ic_info) },
-                                onClick = { menu = false; details = true }
-                            )
                         }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.background
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.background
+                    )
                 )
-            )
-        }
-    ) { pad ->
-        Column(Modifier.padding(pad).fillMaxSize()) {
-            if (finding && webLike) {
-                FindBar(holder, found) {
-                    finding = false
-                    found = ""
-                }
             }
-            if (finding && isPdf) {
-                PdfFindBar(pdfFind, pdfHolder) { finding = false }
-            }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                if (!info.available) {
-                    MessageState(
-                        iconRes = R.drawable.ic_warning,
-                        title = stringResource(R.string.file_unavailable_short),
-                        body = stringResource(R.string.missing_body)
-                    ) {
-                        OutlinedButton(onClick = back) { Text(stringResource(R.string.cd_back)) }
+        ) { pad ->
+            Column(Modifier.padding(pad).fillMaxSize()) {
+                if (finding && webLike) {
+                    FindBar(holder, found) {
+                        finding = false
+                        found = ""
                     }
-                } else {
-                    when (info.route) {
-                        Route.PDF -> PdfView(uri, start.toInt(), settings.darkPdf && isSystemInDarkTheme(), pdfHolder, pdfFind) { savePos(it.toLong()) }
-                        Route.IMAGE -> ZoomImage(uri, mime)
-                        Route.MEDIA -> MediaView(uri, info.isVideo(), start, shown, mime, playlist, settings, { u, place -> store.setPos(u, place) }) { playing = it }
-                        Route.HTML, Route.WEB -> WebDoc(uri, info, net, holder, start, settings.textScale, savePos) { found = it }
+                }
+                if (finding && isPdf) {
+                    PdfFindBar(pdfFind, pdfHolder) { finding = false }
+                }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    if (!info.available) {
+                        MessageState(
+                            iconRes = R.drawable.ic_warning,
+                            title = stringResource(R.string.file_unavailable_short),
+                            body = stringResource(R.string.missing_body)
+                        ) {
+                            OutlinedButton(onClick = back) { Text(stringResource(R.string.cd_back)) }
+                        }
+                    } else {
+                        when (info.route) {
+                            Route.PDF -> PdfView(uri, start.toInt(), settings.darkPdf && isSystemInDarkTheme(), pdfHolder, pdfFind) { savePos(it.toLong()) }
+                            Route.IMAGE -> ZoomImage(uri, mime)
+                            Route.MEDIA -> MediaView(
+                                uri, info.isVideo(), start, shown, mime, playlist, settings,
+                                { u, place -> store.setPos(u, place) },
+                                { playing = it },
+                                autoPlay = resume == 0
+                            )
+                            Route.HTML, Route.WEB -> WebDoc(uri, info, net, holder, start, settings.textScale, savePos) { found = it }
+                        }
                     }
                 }
             }

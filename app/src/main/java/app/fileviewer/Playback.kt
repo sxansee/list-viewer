@@ -129,7 +129,7 @@ private const val SERVICE_WAIT_MS = 4000L
  * in the first piece, in milliseconds); [close] ends it. With [useService] the player is the one in [PlaybackService];
  * if that cannot be started, or does not answer in a few seconds, the music is played by a player of the app's own.
  * [savePlace] remembers where a piece was left (the service does it itself when it has the player), and [onTrack] is told
- * which piece is playing whenever that changes.
+ * which piece is playing whenever that changes. With [autoPlay] false the piece is made ready and waits for the person to start it.
  */
 @Stable
 class AudioSession(
@@ -138,7 +138,8 @@ class AudioSession(
     private val start: Long,
     private val useService: Boolean,
     private val savePlace: (String, Long) -> Unit,
-    private val onTrack: (String) -> Unit
+    private val onTrack: (String) -> Unit,
+    private val autoPlay: Boolean = true
 ) {
     /** The player, once there is one; null while the service is starting. */
     var player by mutableStateOf<Player?>(null)
@@ -268,7 +269,7 @@ class AudioSession(
         } else {
             p.setMediaItems(mediaItemsOf(playlist), playlist.start, start)
             p.prepare()
-            p.playWhenReady = true
+            p.playWhenReady = autoPlay
         }
         player = p
     }

@@ -28,6 +28,7 @@
 - **Several files at once.** Long-press a file to select it, then pin, move, share or remove everything selected in one go.
 - **Reading tools.** Search inside documents and PDFs (in a PDF it lists the pages that have the words, shows the text around the match and marks the words on the page), pinch and double-tap zoom, a page counter for PDFs, a *Pages / Reading view* switch for Word files, a *Slides / Text* switch for presentations, sheet tabs for workbooks, and a browsable list of the files inside an archive. Reading options set the text size and can show PDF pages dark in the dark theme.
 - **A proper screen for audio.** Music and recordings open on their own screen instead of a black video surface: the cover and tags stored in the file, a seek bar, 10-second jumps and a speed button. The audio files of the list play one after another, with buttons for the previous and the next track. Music goes on with the screen off and in front of other apps, with the controls in the notification and on the lock screen (this can be switched off in the options of the audio screen). Playback pauses for a phone call or when the headphones are pulled out. Video keeps the usual player controls.
+- **Edit the tags of your songs.** The tag button of the audio screen opens a screen for the title, artist, album, album artist, year, track and disc numbers, genre, composer, comment, lyrics and the cover (choose one from the phone, remove it, or save it as a picture) of MP3, M4A, FLAC, OGG, Opus and WAV files. Old Russian tags that read like “Ïåñíÿ” can be fixed with a choice of encodings and a sample of each. Only what you change is written, the sound is never touched and is checked before the file is replaced, and the last save can be undone. Where Android does not let List change a file in place, the new tags are saved as a copy.
 - **Next and previous file.** A file that was opened from the list has arrows in the top bar and shows its place in the list ("3 / 12"), so a folder of documents or pictures can be read through without going back.
 - **Easy bug reports.** **About** copies the version, the kind of build, the Android version, the device and the key that signed the app. After a crash List offers to copy a report with the error (file paths are removed from it).
 - **Your list is safe.** **Back up the list** saves the names, folders and reading places to a small file; **Restore from a backup** brings them back after a reinstall or on a new phone. If Android loses access to a file, **Locate file…** points the entry at it again without losing its name, folder or place.
@@ -47,7 +48,7 @@
 | Text and code | `txt` `md` `json` `xml` `yaml` `log` `srt` `vtt`, source files | Plain view; Markdown and JSON are formatted |
 | Web pages | `html` `htm` `xhtml` | `WebView`. Online resources are blocked unless you allow them |
 | Pictures | `jpg` `png` `webp` `bmp` `heic` `heif` `avif` `gif` `svg` | [Coil](https://coil-kt.github.io/coil/) or the web viewer |
-| Audio and video | `mp3` `m4a` `aac` `ogg` `opus` `flac` `wav`, `mp4` `m4v` `mkv` `webm` `3gp` `mov` | [Media3 ExoPlayer](https://developer.android.com/media/media3/exoplayer); audio has a screen of its own and plays in the background |
+| Audio and video | `mp3` `m4a` `aac` `ogg` `opus` `flac` `wav`, `mp4` `m4v` `mkv` `webm` `3gp` `mov` | [Media3 ExoPlayer](https://developer.android.com/media/media3/exoplayer); audio has a screen of its own and plays in the background. The tags of `mp3` `m4a` `flac` `ogg` `opus` and `wav` files can be edited (List's own code, see below) |
 
 ### Known limits
 
@@ -59,11 +60,13 @@
 - A file shared to List from another app usually gets only temporary access from Android. It opens at once, but after the app restarts it may show as "not found" in the list. Use **Locate file…** to point the entry at it again, or open such files with the **Open file** button, which keeps the access.
 - Search in a PDF lists the pages that have the words, shows the text around the first match and marks the words on the pages (the match the bar is at in orange, the rest in yellow). The places of the words are read from the file when a page comes on the screen, so the marks may appear a moment after the page; text that is turned or runs down the page is not marked. A PDF made of scanned pictures has no text to search.
 - Audio goes on in the background only while its screen is open: **Back** or swiping the app away from the recent apps stops it. The title shown for a track is the name of the file (or the name given to it in List); the artist, the album and the cover come from the tags. Video plays inside the app. On some phones the system stops background apps to save power, which can stop the music as well; the usual remedy is to allow List to run without battery restrictions.
+- Tags can be edited in MP3, M4A, FLAC, OGG, Opus and WAV files (and in AAC files, which keep an ID3 tag too). A WAV file has no place for a cover, a composer, lyrics, a disc number or the artist of the album, so those fields are not shown for it. A fragmented MP4 is refused, an Ogg file that holds several streams is changed in its first stream only, and an ID3v1 tag is read but never written (a modern ID3v2 tag is written instead; the old one stays as it is). Files over 2 GB, and tags or covers over 48 MB, are not edited.
+- Android lets List read the files that it opens, not change them. The first save of tags asks you to point at that very file in the system file picker (once). Files that cannot be changed in place, such as some that another app handed over or that come from the media library of the phone, can only be saved as a copy with the new tags. Before a file is changed List needs room for a copy of it in the phone's memory.
 - A backup holds the names and addresses of files, not the files themselves. After restoring on a new phone the entries are shown as "not found" until you point them at the files with **Locate file…**.
 
 ## Privacy
 
-List does not collect, store or send anything. Names, folders, pinned files and reading places stay on the device; a backup file is created only when you ask for it and goes where you save it. The `INTERNET` permission exists for one purpose: an HTML file that refers to online images or styles can load them, but only after you choose **Load content from the internet** in the ⋮ menu of that file. Until then every network request from the page is blocked. The `WAKE_LOCK` permission only keeps the processor awake while a recording is playing with the screen off. The `FOREGROUND_SERVICE` permissions and `POST_NOTIFICATIONS` exist only for the playback notification; from Android 13 List asks once for the permission to show it, and the music does not depend on the answer. Backups of app data are turned off.
+List does not collect, store or send anything. Names, folders, pinned files and reading places stay on the device; a backup file is created only when you ask for it and goes where you save it. The `INTERNET` permission exists for one purpose: an HTML file that refers to online images or styles can load them, but only after you choose **Load content from the internet** in the ⋮ menu of that file. Until then every network request from the page is blocked. The `WAKE_LOCK` permission only keeps the processor awake while a recording is playing with the screen off. The `FOREGROUND_SERVICE` permissions and `POST_NOTIFICATIONS` exist only for the playback notification; from Android 13 List asks once for the permission to show it, and the music does not depend on the answer. Before the tags of a file are changed, List keeps a copy of the file in its private storage so that the save can be undone (the last 8 saves, 400 MB at most); the copies are removed when the app's storage is cleared or the app is uninstalled. Backups of app data are turned off.
 
 ## PowerPoint rendering
 
@@ -89,7 +92,7 @@ Requirements: JDK 17 and the Android SDK with platform 34 (Android Studio sets b
 # → app/build/outputs/apk/debug/app-debug.apk      (for development; Android runs it noticeably slower)
 
 ./gradlew testDebugUnitTest
-# unit tests of the list, backups, sorting, names, PDF search and marks, the audio queue and arithmetic, zoom arithmetic, file navigation, crash reports and signatures (app/src/test)
+# unit tests of the list, backups, sorting, names, PDF search and marks, the audio queue and arithmetic, zoom arithmetic, file navigation, crash reports and signatures, and of the tag engine, the safe save and the tag form (app/src/test)
 
 ./gradlew lintDebug
 # Android Lint report: app/build/reports/lint-results-debug.html
@@ -98,8 +101,8 @@ Requirements: JDK 17 and the Android SDK with platform 34 (Android Studio sets b
 **Automatic builds and releases.** `.github/workflows/build.yml` builds the optimised (release) APK on every push and keeps it for 30 days as a workflow artifact (Actions, open the run, section Artifacts). Every release is a separate entry under *Releases*: push a version tag, and the workflow builds the app and publishes it with `List.apk` attached. The release notes are the section of that version in [CHANGELOG.md](CHANGELOG.md) followed by the generated list of changes.
 
 ```bash
-git tag v2.5.0
-git push origin v2.5.0
+git tag v2.6.0
+git push origin v2.6.0
 ```
 
 A release can also be started by hand from the Actions tab (*Run workflow*, with the version filled in). A version with a suffix, such as `2.5.0-beta.1`, is published as a pre-release. A separate job runs the unit tests next to every build, and another one runs Android Lint; a failing test or a lint finding shows up as a warning and never blocks a release. If the optimiser ever fails, the workflow builds the plain debug APK instead and says so in a warning (the About dialog of such a build says "Debug build"). Dependabot proposes updates of the libraries and of the GitHub Actions once a month. The *Download the APK* link at the top always leads to the newest regular release.
@@ -130,6 +133,10 @@ app/src/main/
 │   ├── Viewers.kt         PDF, pictures and the WebView host (with reading place)
 │   ├── Zoom.kt            pinch and double-tap zoom of pictures and PDF pages (the fingers, and the state the screens draw from)
 │   ├── Media.kt           audio and video: the player and the audio screen
+│   ├── TagEditor.kt, TagModel.kt, TagCover.kt   the tag editor: the screen, what it remembers, making a cover from a picture
+│   ├── TagAccess.kt       the part of the editor that talks to Android: documents, the right to change a file, the folder of the undo copies
+│   ├── TagSaver.kt, TagForm.kt   the safe save with undo and recovery, and what the form makes of what is typed (unit-tested)
+│   ├── TagCommon.kt, TagText.kt, Id3.kt, Mp4Tags.kt, FlacTags.kt, OggTags.kt, VorbisComments.kt, RiffTags.kt   the tag engine: reading and writing the tags of each format, plain Kotlin on files (unit-tested)
 │   ├── Playback.kt, PlaybackService.kt   the audio queue and the service that plays it with the screen off
 │   ├── ListApp.kt, CrashLog.kt, AppInfo.kt   crash reports and what About knows about the installation
 │   ├── PdfSearch.kt       search inside a PDF: reading the text of the pages, the search bar
@@ -148,7 +155,7 @@ app/src/main/
 └── res/
     ├── values/, values-ru/       English and Russian strings
     └── drawable/, mipmap-*/      icons and the launcher logo
-app/src/test/                     unit tests (the list, backups, sorting, names, PDF search, audio queue, zoom, navigation, crash reports)
+app/src/test/                     unit tests (the list, backups, sorting, names, PDF search, audio queue, zoom, navigation, crash reports, the tag engine)
 tools/                            maintenance scripts (PowerPoint layer; Update-List.ps1 applies a project archive on Windows)
 docs/assets/                      logo
 ```

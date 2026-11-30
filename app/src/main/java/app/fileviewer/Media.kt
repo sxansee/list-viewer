@@ -92,7 +92,8 @@ private fun restingPlace(p: Player): Long = restingPlace(p.currentPosition, p.du
  * buttons ([name] stands in for a title the file does not carry). The audio files of the list the file was opened from
  * ([playlist]) are played one after another, with buttons for the previous and the next; [onTrack] is told which one is
  * playing. A file that is called video but has only sound is shown as audio once the player knows that, and a file that
- * cannot be played gets an explanation and a way out ([mime] is for handing it to another app).
+ * cannot be played gets an explanation and a way out ([mime] is for handing it to another app). Audio starts by itself,
+ * unless [autoPlay] is false: the screen that comes back from the tag editor waits, at the place where it was left, for a tap.
  */
 @Composable
 fun MediaView(
@@ -104,12 +105,13 @@ fun MediaView(
     playlist: Playlist,
     settings: Settings,
     onPos: (String, Long) -> Unit,
-    onTrack: (String) -> Unit
+    onTrack: (String) -> Unit,
+    autoPlay: Boolean = true
 ) {
     if (video) {
         VideoView(uri, start, name, mime) { onPos(uri.toString(), it) }
     } else {
-        AudioView(uri, name, mime, start, playlist, settings, onPos, onTrack)
+        AudioView(uri, name, mime, start, playlist, settings, onPos, onTrack, autoPlay)
     }
 }
 
@@ -188,7 +190,8 @@ private fun AudioView(
     playlist: Playlist,
     settings: Settings,
     onPos: (String, Long) -> Unit,
-    onTrack: (String) -> Unit
+    onTrack: (String) -> Unit,
+    autoPlay: Boolean
 ) {
     val ctx = LocalContext.current
     val activity = remember(ctx) { ctx.findActivity() }
@@ -197,7 +200,7 @@ private fun AudioView(
     // The service or the app's own player is chosen once, when the file is opened.
     val background = remember(uri) { settings.backgroundAudio }
     val session = remember(uri) {
-        AudioSession(ctx, playlist, start, background, { u, place -> savePlace.value(u, place) }, { t -> trackChanged.value(t) })
+        AudioSession(ctx, playlist, start, background, { u, place -> savePlace.value(u, place) }, { t -> trackChanged.value(t) }, autoPlay)
     }
     AskForNotifications(background, settings)
     DisposableEffect(session) {
@@ -314,7 +317,7 @@ private class PlayerUi(private val p: Player) {
 }
 
 /** The picture embedded in the file, scaled down so that a huge cover does not eat the memory. Null when it cannot be read. */
-private fun decodeCover(data: ByteArray, limit: Int): Bitmap? = try {
+fun decodeCover(data: ByteArray, limit: Int): Bitmap? = try {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
     var step = 1
