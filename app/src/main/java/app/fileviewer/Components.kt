@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -118,6 +119,7 @@ fun MessageState(
     title: String,
     body: String,
     modifier: Modifier = Modifier,
+    note: String? = null,
     actions: @Composable ColumnScope.() -> Unit = {}
 ) {
     Column(
@@ -140,5 +142,15 @@ fun MessageState(
         )
         Spacer(Modifier.height(20.dp))
         actions()
+        // Small print under the buttons (the technical side of a failure); it can be selected and copied.
+        if (note != null) {
+            Spacer(Modifier.height(24.dp))
+            SelectionContainer {
+                Text(
+                    note, style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center
+                )
+            }
+        }
     }
 }

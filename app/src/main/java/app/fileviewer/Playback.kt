@@ -18,6 +18,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 
 /*
  * How audio is played. The queue (see Playlist.kt) is given to one player, which moves on from piece to piece by itself.
@@ -25,9 +26,13 @@ import androidx.media3.exoplayer.ExoPlayer
  * notification and on the lock screen, or, when that is switched off or does not start, inside the app as it always did.
  */
 
-/** A player set up for music: it takes the audio focus, pauses when the headphones are pulled out and keeps the processor awake. */
+/**
+ * A player set up for music: it takes the audio focus, pauses when the headphones are pulled out and keeps the processor awake.
+ * It reads files through [RepairingDataSource], which corrects the length that a cut MP3 wrongly declares about itself.
+ */
 @OptIn(UnstableApi::class)
 fun newAudioPlayer(ctx: Context): ExoPlayer = ExoPlayer.Builder(ctx)
+    .setMediaSourceFactory(DefaultMediaSourceFactory(RepairingDataSourceFactory(ctx)))
     .setAudioAttributes(
         AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),
         true
@@ -66,6 +71,8 @@ class PositionSaver(private val player: Player, private val save: (String, Long)
     }
 
     fun saveNow() {
+        // A player that has failed stands at the place that was asked for, not at one that was heard: that is not remembered.
+        if (player.playerError != null) return
         val id = player.currentMediaItem?.mediaId ?: return
         if (id.isEmpty()) return
         save(id, restingPlace(player.currentPosition, player.duration))
@@ -149,12 +156,17 @@ class AudioSession(
     var failed by mutableStateOf(false)
         private set
 
+    /** What the player said about it, for the error screen; null while nothing has failed. */
+    var failure by mutableStateOf<PlaybackException?>(null)
+        private set
+
     private val handler = Handler(Looper.getMainLooper())
     private var own: ExoPlayer? = null
     private var saver: PositionSaver? = null
     private var inService = false
     private var started = false
     private var played = false
+    private var retried = false
     private var closed = false
 
     private val listener = object : Player.Listener {
@@ -164,17 +176,28 @@ class AudioSession(
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (isPlaying) played = true
+            if (isPlaying) {
+                played = true
+                // The piece plays again, so a later failure of it gets its second try too.
+                retried = false
+            }
         }
 
         override fun onPlayerError(error: PlaybackException) {
             val p = player ?: return
-            if (played && p.hasNextMediaItem()) {
+            if (retryFromStart(p.currentPosition, retried, error.errorCode == PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)) {
+                // The place that was asked for is not in the file (the bar was moved there, or it was remembered): the piece is
+                // played from its beginning, in the middle of a queue too (it is a good piece with a bad place, not one to skip).
+                retried = true
+                p.seekTo(p.currentMediaItemIndex, 0L)
+                p.prepare()
+            } else if (played && p.hasNextMediaItem()) {
                 // A piece in the middle of the queue that cannot be played is skipped.
                 p.seekToNextMediaItem()
                 p.prepare()
                 p.play()
             } else {
+                failure = error
                 failed = true
             }
         }

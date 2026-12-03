@@ -188,6 +188,7 @@
     <string name="audio_forward">Вперёд на 10 секунд</string>
     <string name="media_error_title">Не удалось воспроизвести файл</string>
     <string name="media_error_body">Файл может быть повреждён, либо его формат или кодек не поддерживается на этом устройстве. Можно попробовать другое приложение.</string>
+    <string name="media_error_details">Подробности: %1$s</string>
 
     <!-- Ошибки -->
     <string name="pdf_error_title">Не удалось открыть PDF</string>

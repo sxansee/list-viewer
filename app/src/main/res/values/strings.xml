@@ -186,6 +186,7 @@
     <string name="audio_forward">Forward 10 seconds</string>
     <string name="media_error_title">Couldn\'t play this file</string>
     <string name="media_error_body">The file may be damaged, or its format or codec may not be supported on this device. You can try another app.</string>
+    <string name="media_error_details">Details: %1$s</string>
 
     <!-- Errors -->
     <string name="pdf_error_title">Couldn\'t open this PDF</string>

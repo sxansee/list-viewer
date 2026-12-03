@@ -37,6 +37,20 @@ GitHub generates comes below it).
   **copy**: *Save a copy…* makes a new file and leaves the original alone.
 - The player lets go of the file while the editor is open and comes back to the same place, waiting for a tap on *play*.
 
+### An MP3 that cannot be played to its end
+- **A file with a wrong length in its header plays all the way.** Many MP3 files begin with a small frame (called Xing or
+  Info) that holds the number of frames and bytes that follow, so that a player can show the length and jump to a moment
+  without reading the whole file. A file that was cut or joined afterwards (a track trimmed in a messenger, say) can keep
+  the old numbers. The player of List believed them: it showed a longer time, and moving the bar into the part that is not
+  there ended with *Could not play the file* — and the error came back every time the file was opened, because the place
+  was remembered. Now such a file is read with the numbers put right (only while it is played: the file itself is never
+  changed), so the length is the true one and every place of the bar works. Other players ignore these numbers, which is
+  why the same file played well elsewhere.
+- **A place that the file does not have** (a remembered one, or one asked for with the bar) is no longer the end of the
+  track: the player starts it again from its beginning once. A place is not remembered after a failure.
+- **The error screen says what happened.** Under the message there is a short line with the technical reason (for example
+  `ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE (2008)`) that can be selected and copied into a bug report.
+
 ### Updating the project
 - `tools/Update-List.ps1` is safe in a folder that also holds other things. It no longer makes the folder look like the
   archive (the old version could delete files that were not List's): it checks that the folder is the List repository,
@@ -45,8 +59,10 @@ GitHub generates comes below it).
 
 ### Changes inside
 - The window resizes for the keyboard (`windowSoftInputMode="adjustResize"`), so that a field is not hidden under it.
-- New tests (more than 360 in all) cover every format of the tag engine, the safe save with files that fail on purpose, the
-  repair of texts, the form and the way a picture is turned upright.
+- The audio player reads files through a small layer of List's own (`RepairingDataSource`) that passes everything on as it
+  is, except the numbers of a lying MP3 header; the search for such a header is plain Kotlin (`XingRepair.kt`).
+- New tests (about 400 in all) cover every format of the tag engine, the safe save with files that fail on purpose, the
+  repair of texts, the form, the way a picture is turned upright and the repair of the MP3 header.
 
 ## 2.5.1 — 2026-11-24
 

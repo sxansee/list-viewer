@@ -142,11 +142,13 @@ private fun VideoView(uri: Uri, start: Long, name: String, mime: String, onPos: 
             }
     }
     var failed by remember(player) { mutableStateOf(false) }
+    var failure by remember(player) { mutableStateOf<PlaybackException?>(null) }
     // A video file is shown with a picture until the player says that there is none to show.
     var picture by remember(player) { mutableStateOf(true) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlayerError(error: PlaybackException) {
+                failure = error
                 failed = true
             }
 
@@ -170,7 +172,7 @@ private fun VideoView(uri: Uri, start: Long, name: String, mime: String, onPos: 
         }
     }
     when {
-        failed -> CannotPlay(ctx, uri, mime)
+        failed -> CannotPlay(ctx, uri, mime, failure)
         picture -> VideoSurface(player)
         else -> AudioPanel(player, name.substringBeforeLast('.', name))
     }
@@ -218,7 +220,7 @@ private fun AudioView(
     }
     val player = session.player
     when {
-        session.failed -> CannotPlay(ctx, uri, mime)
+        session.failed -> CannotPlay(ctx, uri, mime, session.failure)
         // The service is starting: a blink on the screen's own background.
         player == null -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
         else -> AudioPanel(player, name.substringBeforeLast('.', name))
@@ -243,13 +245,20 @@ private fun AskForNotifications(wanted: Boolean, settings: Settings) {
     }
 }
 
-/** The explanation for a file that cannot be played, with a way to hand it to another app. */
+/**
+ * The explanation for a file that cannot be played, with a way to hand it to another app. What the player said about the
+ * [failure] is written small underneath: it tells apart the causes that the explanation lumps together, and can be copied.
+ */
 @Composable
-private fun CannotPlay(ctx: Context, uri: Uri, mime: String) {
+private fun CannotPlay(ctx: Context, uri: Uri, mime: String, failure: PlaybackException? = null) {
+    val details = if (failure == null) null else {
+        stringResource(R.string.media_error_details, describeFailure(failure.errorCodeName, failure.errorCode, failure.cause))
+    }
     MessageState(
         iconRes = R.drawable.ic_warning,
         title = stringResource(R.string.media_error_title),
-        body = stringResource(R.string.media_error_body)
+        body = stringResource(R.string.media_error_body),
+        note = details
     ) {
         OutlinedButton(onClick = { openExternal(ctx, uri, mime) }) {
             Text(stringResource(R.string.action_open_external))

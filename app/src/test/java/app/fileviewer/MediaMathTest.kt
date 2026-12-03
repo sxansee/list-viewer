@@ -1,6 +1,7 @@
 package app.fileviewer
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -116,5 +117,64 @@ class MediaMathTest {
     @Test
     fun theSkipStepIsTenSeconds() {
         assertEquals(10_000L, SKIP_MS)
+    }
+
+    @Test
+    fun aPieceIsStartedAgainOnlyWhenAPlaceThatIsNotInTheFileWasAskedFor() {
+        // The one case: out of range, past the start, and no second try yet.
+        assertTrue(retryFromStart(150_000, alreadyTried = false, positionOutOfRange = true))
+        assertFalse(retryFromStart(150_000, alreadyTried = true, positionOutOfRange = true))
+        assertFalse(retryFromStart(150_000, alreadyTried = false, positionOutOfRange = false))
+        assertFalse(retryFromStart(150_000, alreadyTried = true, positionOutOfRange = false))
+    }
+
+    @Test
+    fun aFailureAtTheStartIsNotRepeated() {
+        // From its beginning would be the same place again.
+        assertFalse(retryFromStart(0, alreadyTried = false, positionOutOfRange = true))
+        assertFalse(retryFromStart(RETRY_AFTER_MS - 1, alreadyTried = false, positionOutOfRange = true))
+        assertTrue(retryFromStart(RETRY_AFTER_MS, alreadyTried = false, positionOutOfRange = true))
+        assertEquals(1000L, RETRY_AFTER_MS)
+    }
+
+    @Test
+    fun aFailureIsWrittenAsTheNameAndNumberOfTheErrorAndItsDeepestCause() {
+        assertEquals("ERROR_CODE_IO_UNSPECIFIED (2000)", describeFailure("ERROR_CODE_IO_UNSPECIFIED", 2000, null))
+        val inner = IllegalStateException("position out of range")
+        val outer = java.io.IOException("source error", inner)
+        assertEquals(
+            "ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE (2008); IllegalStateException: position out of range",
+            describeFailure("ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE", 2008, outer)
+        )
+        // A cause without words is named by its kind alone; words are trimmed and kept on one line.
+        assertEquals("E (1); IllegalStateException", describeFailure("E", 1, IllegalStateException()))
+        assertEquals("E (1); IllegalStateException", describeFailure("E", 1, IllegalStateException("   ")))
+        assertEquals("E (1); IllegalStateException: a b c", describeFailure("E", 1, IllegalStateException("  a\nb\nc  ")))
+    }
+
+    @Test
+    fun theDeepestCauseIsFoundWithinTenStepsAndALoopOfCausesEnds() {
+        var chain: Throwable? = null
+        for (i in 30 downTo 0) chain = RuntimeException("c$i", chain)
+        // The first cause is c0; ten steps down is c10.
+        val text = describeFailure("E", 1, chain)
+        assertTrue(text, text.endsWith("RuntimeException: c10"))
+        val loop = object : Throwable("loop") {
+            override val cause: Throwable? get() = this
+        }
+        assertEquals("E (1); ${loop.javaClass.simpleName}: loop", describeFailure("E", 1, loop))
+    }
+
+    @Test
+    fun aLongFailureIsCutWithAnEllipsisAtTwoHundredFortyCharacters() {
+        val text = describeFailure("ERROR", 5, IllegalStateException("x".repeat(1000)))
+        assertEquals(240, text.length)
+        assertTrue(text.endsWith("…"))
+        assertTrue(text.startsWith("ERROR (5); IllegalStateException: xxx"))
+        // A text of exactly that length is kept whole.
+        val head = "E (1); IllegalStateException: "
+        val exact = describeFailure("E", 1, IllegalStateException("y".repeat(240 - head.length)))
+        assertEquals(240, exact.length)
+        assertFalse(exact.endsWith("…"))
     }
 }
