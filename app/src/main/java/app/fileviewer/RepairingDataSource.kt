@@ -1,101 +1,86 @@
 package app.fileviewer
 
-import android.content.Context
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.TransferListener
-import java.nio.ByteBuffer
-import java.nio.channels.FileChannel
+import java.io.IOException
 
 /*
- * The way the audio player reads a file. It is the ordinary way (DefaultDataSource) with one addition: an MP3 whose Xing or
- * Info frame promises more than the file holds (see XingRepair.kt) is read with the numbers of that frame corrected, so the
- * player shows the true length and can jump to every place of the bar. Nothing is written to the file; every other file,
- * and every other kind of address, is passed through untouched.
+ * The way the audio player reads a file. It is the ordinary way (DefaultDataSource) with two additions, both made by
+ * RepairedStream: an MP3 whose Xing or Info frame promises more than the file holds (see XingRepair.kt) is read with the
+ * numbers of that frame corrected, so the player shows the true length and can jump to every place of the bar; and a place
+ * past the end of the file is the end of the piece, not a failure. Nothing is written to the file; every other file, and
+ * every other kind of address, is passed through untouched.
  */
-
-/** [length] bytes of the file behind this channel from [position]: fewer at the end, none beyond it. */
-internal fun FileChannel.readFrom(position: Long, length: Int): ByteArray {
-    val buffer = ByteBuffer.allocate(length)
-    var at = position
-    while (buffer.hasRemaining()) {
-        val n = read(buffer, at)
-        if (n <= 0) break
-        at += n
-    }
-    return buffer.array().copyOf(buffer.position())
-}
 
 /**
- * The patches for the file behind [uri], which is [total] bytes long: none for anything but a file of the device, and none
- * when the file cannot be read a second time (the player's own read goes on in any case).
+ * What the last look at the beginning of an MP3 found, with the size of that file: the error screen shows it, so that a
+ * bug report tells whether the repair ran and for which file.
  */
-internal fun xingPatchesFor(ctx: Context, uri: Uri, total: Long): List<StreamPatch> {
-    val scheme = uri.scheme
-    if (scheme != "content" && scheme != "file") return emptyList()
-    return try {
-        val fd = ctx.contentResolver.openFileDescriptor(uri, "r") ?: return emptyList()
-        ParcelFileDescriptor.AutoCloseInputStream(fd).use { stream ->
-            val channel = stream.channel
-            repairedXingFrames(StreamReader { at, n -> channel.readFrom(at, n) }, total)
-        }
-    } catch (e: Exception) {
-        emptyList()
-    }
+object RepairLog {
+    @Volatile
+    var last: String = ""
 }
 
-/** Reads through [upstream] and puts the patches of the file being read into the bytes. */
+/** Reads through [upstream] and puts the corrections of the file being read into the bytes. */
 @OptIn(UnstableApi::class)
-class RepairingDataSource(private val ctx: Context, private val upstream: DataSource) : DataSource {
-    private var probed: Uri? = null
-    private var patches: List<StreamPatch> = emptyList()
-    private var position = 0L
+class RepairingDataSource(private val upstream: DataSource) : DataSource {
+    private val stream = RepairedStream(ByteSource { buffer, offset, length -> upstream.read(buffer, offset, length) })
+    private var opened: Uri? = null
+    private var atEnd = false
 
     override fun addTransferListener(transferListener: TransferListener) {
         upstream.addTransferListener(transferListener)
     }
 
     override fun open(dataSpec: DataSpec): Long {
-        val remaining = upstream.open(dataSpec)
-        position = dataSpec.position
-        // The file is looked at once, whatever place the player starts to read from.
-        if (dataSpec.uri != probed) {
-            probed = dataSpec.uri
-            // The length of the whole file is known when the read has no end of its own and the source says how much is left.
-            val open = dataSpec.length == C.LENGTH_UNSET.toLong() && remaining != C.LENGTH_UNSET.toLong()
-            patches = if (open) xingPatchesFor(ctx, dataSpec.uri, dataSpec.position + remaining) else emptyList()
+        val uri = dataSpec.uri
+        opened = uri
+        atEnd = false
+        val remaining = try {
+            upstream.open(dataSpec)
+        } catch (e: IOException) {
+            // The bar was moved into a part that the file does not have (a header that promises more than the file holds,
+            // or a place remembered from a longer version of the file): the source refuses the place. The piece is over.
+            if (DataSourceException.isCausedByPositionOutOfRange(e) && stream.isBeyondEnd(uri, dataSpec.position)) {
+                try {
+                    upstream.close()
+                } catch (ignored: IOException) {
+                    // Nothing was read from it.
+                }
+                stream.beginAtEnd(uri, dataSpec.position)
+                atEnd = true
+                return 0L
+            }
+            throw e
         }
+        stream.begin(uri, dataSpec.position, remaining, dataSpec.length == C.LENGTH_UNSET.toLong())
+        if (stream.note.isNotEmpty()) RepairLog.last = noteOfFile(stream.note, stream.size)
         return remaining
     }
 
-    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
-        val n = upstream.read(buffer, offset, length)
-        if (n > 0) {
-            applyStreamPatches(patches, buffer, offset, n, position)
-            position += n
-        }
-        return n
-    }
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int = stream.read(buffer, offset, length)
 
-    override fun getUri(): Uri? = upstream.uri
+    // The player insists on an address after a successful open, also when there is nothing to read.
+    override fun getUri(): Uri? = if (atEnd) opened else upstream.uri
 
     override fun getResponseHeaders(): Map<String, List<String>> = upstream.responseHeaders
 
     override fun close() {
+        stream.end()
         upstream.close()
     }
 }
 
 /** Makes the [RepairingDataSource]s of the audio player, each over the ordinary source of the device (files, content, the net). */
 @OptIn(UnstableApi::class)
-class RepairingDataSourceFactory(ctx: Context) : DataSource.Factory {
-    private val app = ctx.applicationContext
-    private val ordinary = DefaultDataSource.Factory(app)
+class RepairingDataSourceFactory(ctx: android.content.Context) : DataSource.Factory {
+    private val ordinary = DefaultDataSource.Factory(ctx.applicationContext)
 
-    override fun createDataSource(): DataSource = RepairingDataSource(app, ordinary.createDataSource())
+    override fun createDataSource(): DataSource = RepairingDataSource(ordinary.createDataSource())
 }

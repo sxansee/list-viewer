@@ -187,6 +187,7 @@
     <string name="media_error_title">Couldn\'t play this file</string>
     <string name="media_error_body">The file may be damaged, or its format or codec may not be supported on this device. You can try another app.</string>
     <string name="media_error_details">Details: %1$s</string>
+    <string name="media_error_build">Build %1$s (%2$d)</string>
 
     <!-- Errors -->
     <string name="pdf_error_title">Couldn\'t open this PDF</string>

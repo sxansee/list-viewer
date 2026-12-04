@@ -61,13 +61,21 @@ const val RETRY_AFTER_MS = 1000L
 
 /**
  * Whether a piece that has failed at [position] is to be started again from its beginning. That is done for one kind of
- * failure only: the player asked for a place that the file does not have ([positionOutOfRange]), which is what a file
- * that declares more than it holds shows when the bar is moved into the missing part or that place was remembered.
- * Nothing else is repeated (a piece that cannot be decoded would only fail again, and a hiccup in the middle of a long
- * recording must not throw the listener back to its start), and a piece gets one such try at a time ([alreadyTried]).
+ * failure only: the player asked for a place that the file does not have ([positionOutOfRange]). RepairingDataSource
+ * already turns such a place into the end of the piece when it has seen how long the file is; this is for the place that
+ * it could not judge. Nothing else is repeated (a piece that cannot be decoded would only fail again, and a hiccup in the
+ * middle of a long recording must not throw the listener back to its start), and a piece gets one such try at a time
+ * ([alreadyTried]).
  */
 fun retryFromStart(position: Long, alreadyTried: Boolean, positionOutOfRange: Boolean): Boolean =
     positionOutOfRange && !alreadyTried && position >= RETRY_AFTER_MS
+
+/**
+ * The small print of the error screen: what the player said ([details], null when it said nothing), the build that is
+ * installed ([build]) and what the repair of MP3 headers found ([repair], empty when it has not looked at a file), one per line.
+ */
+fun failureNote(details: String?, build: String, repair: String): String =
+    listOfNotNull(details, build, repair.takeIf { it.isNotEmpty() }).joinToString("\n")
 
 /** The longest text of a failure that the error screen shows. */
 private const val FAILURE_TEXT_MAX = 240

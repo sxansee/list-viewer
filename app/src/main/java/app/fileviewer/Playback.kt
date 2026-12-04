@@ -186,8 +186,8 @@ class AudioSession(
         override fun onPlayerError(error: PlaybackException) {
             val p = player ?: return
             if (retryFromStart(p.currentPosition, retried, error.errorCode == PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)) {
-                // The place that was asked for is not in the file (the bar was moved there, or it was remembered): the piece is
-                // played from its beginning, in the middle of a queue too (it is a good piece with a bad place, not one to skip).
+                // The place that was asked for is not in the file and RepairingDataSource could not tell it was past the end:
+                // the piece is played from its beginning, in the middle of a queue too (a good piece with a bad place, not one to skip).
                 retried = true
                 p.seekTo(p.currentMediaItemIndex, 0L)
                 p.prepare()

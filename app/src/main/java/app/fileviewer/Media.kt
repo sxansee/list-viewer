@@ -247,18 +247,21 @@ private fun AskForNotifications(wanted: Boolean, settings: Settings) {
 
 /**
  * The explanation for a file that cannot be played, with a way to hand it to another app. What the player said about the
- * [failure] is written small underneath: it tells apart the causes that the explanation lumps together, and can be copied.
+ * [failure] is written small underneath, with the version of the app and what the repair of MP3 headers found: it tells
+ * apart the causes that the explanation lumps together, tells which build is installed, and can be copied.
  */
 @Composable
 private fun CannotPlay(ctx: Context, uri: Uri, mime: String, failure: PlaybackException? = null) {
+    val info = remember { appInfo(ctx) }
     val details = if (failure == null) null else {
         stringResource(R.string.media_error_details, describeFailure(failure.errorCodeName, failure.errorCode, failure.cause))
     }
+    val build = stringResource(R.string.media_error_build, info.version.ifEmpty { "?" }, info.code)
     MessageState(
         iconRes = R.drawable.ic_warning,
         title = stringResource(R.string.media_error_title),
         body = stringResource(R.string.media_error_body),
-        note = details
+        note = failureNote(details, build, RepairLog.last)
     ) {
         OutlinedButton(onClick = { openExternal(ctx, uri, mime) }) {
             Text(stringResource(R.string.action_open_external))

@@ -3,6 +3,27 @@
 The newest version is first. The section of a version is what the release page shows for it (the list of commits that
 GitHub generates comes below it).
 
+## 2.6.1 — 2026-12-04
+
+### An MP3 that cannot be played to its end: the second try
+- **The repair of a wrong header no longer looks at the file twice.** In 2.6.0 the numbers of such a header were put right
+  after a separate, second look at the file; if that look failed for some reason on a phone, the repair did nothing and the
+  old error stayed. Now the beginning of the file (its tags and a window of sound behind them) is read once, through the
+  very path that the player reads the file by, and the numbers are corrected in what was read. Where the player can read the
+  file, the repair can too. The file itself is still never changed.
+- **A place past the real end of a file is the end of the track.** When the bar is moved into a part that the file does not
+  have (what a header that promises too much leads to, or a place remembered from a longer version of the file), the player
+  gets no error any more: the track ends, the next one of the queue starts, or the player stops at the end as after any
+  other track. This holds whatever the reason for the wrong length, also one that the repair of the header does not know.
+- **The error screen names the build.** Under the message, next to the technical reason, stands the version that is
+  installed (*Build 2.6.1 (123)*) and what the repair found in the last MP3 header it looked at, with the size of that file
+  (for example *MP3 header: fixed 1 (26434: 5864 frames, 5630400 bytes); file size 5656790*), so that a bug report shows at
+  once which version it is about, whether the repair ran and for which file.
+
+### Changes inside
+- `RepairedStream.kt` (plain Kotlin) holds the look at the beginning of the stream and the handing out of the bytes with
+  the corrections; `RepairingDataSource.kt` only joins it to the player. 438 unit tests in all.
+
 ## 2.6.0 — 2026-11-29
 
 ### Editing the tags of a song

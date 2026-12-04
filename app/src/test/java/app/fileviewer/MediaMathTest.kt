@@ -177,4 +177,16 @@ class MediaMathTest {
         assertEquals(240, exact.length)
         assertFalse(exact.endsWith("…"))
     }
+
+    @Test
+    fun theSmallPrintOfTheErrorScreenHasOneLinePerFact() {
+        assertEquals(
+            "Details: X\nBuild 2.6.1 (123)\nMP3 header: nothing to fix",
+            failureNote("Details: X", "Build 2.6.1 (123)", "MP3 header: nothing to fix")
+        )
+        // No failure text (the player said nothing) and no look at a file yet: only the build is left.
+        assertEquals("Build 2.6.1 (123)", failureNote(null, "Build 2.6.1 (123)", ""))
+        assertEquals("Details: X\nBuild 2.6.1 (123)", failureNote("Details: X", "Build 2.6.1 (123)", ""))
+        assertEquals("Build 2.6.1 (123)\nMP3 header: fixed 1 (8: 1 frames, 2 bytes)", failureNote(null, "Build 2.6.1 (123)", "MP3 header: fixed 1 (8: 1 frames, 2 bytes)"))
+    }
 }
