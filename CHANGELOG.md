@@ -3,6 +3,38 @@
 The newest version is first. The section of a version is what the release page shows for it (the list of commits that
 GitHub generates comes below it).
 
+## 2.7.0 — 2026-12-08
+
+### Themes and icons of your own
+- **Nine themes with a gradient.** **⋮ → Appearance** on the home screen opens a screen where a theme is chosen with a tap
+  and applies at once: *Teal* (the colours the app has always had), *Ocean*, *Aurora*, *Forest*, *Sunset*, *Amber*, *Berry*,
+  *Blossom* and *Graphite*. A theme colours the buttons, chips, cards and bars, gives every screen a soft wash of its colour
+  at the top that fades into the background, and colours the pages that the built-in viewer draws (documents, tables,
+  archives) in the same way. Every text colour of every theme, light and dark, is checked to have a contrast of at least
+  4.5 : 1 with the colour it is drawn on.
+- **Light, dark or like the phone.** The mode is chosen in the app and no longer has to be the mode of the phone.
+- **The icon on the home screen can be changed.** Nine icons, one for each theme: the sheet-and-list mark of the app on the
+  gradient of that theme. The icon is chosen on the same screen, independently of the theme that is on. Some launchers need
+  a few seconds to show the new icon, and a few close the app when the icon changes or take the old icon off the home
+  screen; the screen says so under the choice. The themed icon of Android 13 and newer works with all nine.
+- **The screen of a song takes its colour from the cover.** The wash behind the player and its top bar has the colour that
+  stands out in the cover, and fades into the next one when the track changes. A song without a cover, or with a cover
+  that has no colour of its own (grey, black, white), keeps the wash of the theme, and a song without a cover shows a tile in
+  the gradient of the theme. It can be switched off under **Appearance** (*Colour from the cover*).
+- The home screen, the file viewer, the tag editor and the appearance screen all have the wash of the theme; only the screen of
+  a song takes the colour of its cover.
+
+### Changes inside
+- The colours are calculated, not typed in. `ThemeColors.kt` holds the colour maths (OKLab and OKLCH, contrast, tones) and
+  `ThemeCatalog.kt` the nine themes with the colour schemes of both modes, the washes and the colour of a cover.
+  `AppearanceScreen.kt` is the screen and `AppIcons.kt` the switch of the launcher icon. `tools/build_icons.py` draws the
+  launcher icons, the logo and `docs/assets/icons.png`.
+- The screen of the app is now the class `HostActivity`. The name `MainActivity` belongs to the launcher entry of the first
+  icon, so an icon that was put on the home screen earlier keeps working after the update. The nine icons are activity
+  aliases in the manifest, and exactly one of them is switched on.
+- 541 unit tests in all (103 new: the colour maths, the themes and washes, the colour of a cover, the exact colours that
+  each theme was designed with, and a test that keeps the catalog, the icon files and the manifest in step).
+
 ## 2.6.1 — 2026-12-04
 
 ### An MP3 that cannot be played to its end: the second try

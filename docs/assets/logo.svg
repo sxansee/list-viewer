@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72" width="512" height="512">
 <clipPath id="m"><rect x="18" y="18" width="72" height="72" rx="15.84"/></clipPath>
 <g clip-path="url(#m)"><defs>
-<linearGradient id="bg" x1="20" y1="0" x2="88" y2="108" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0E7C7B"/><stop offset="1" stop-color="#063F44"/></linearGradient>
+<linearGradient id="bg" x1="20" y1="0" x2="88" y2="108" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0E7C7B"/><stop offset="0.5" stop-color="#0A5C61"/><stop offset="1" stop-color="#063F44"/></linearGradient>
 <radialGradient id="glow" cx="80" cy="84" r="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#3EE0C2" stop-opacity="0.451"/><stop offset="1" stop-color="#3EE0C2" stop-opacity="0"/></radialGradient>
 </defs>
 <rect width="108" height="108" fill="url(#bg)"/><rect width="108" height="108" fill="url(#glow)"/>

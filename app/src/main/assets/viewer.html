@@ -4,8 +4,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>List</title>
 <style>
-/* Colours follow the app theme (Theme.kt): same teal accent, same page background, so the screen never changes tone
-   when a document finishes loading. Dark mode is switched by the app with ?d=1, which sets the class "d" on <html>. */
+/* Colours follow the app theme (ThemeCatalog.kt): the values below are those of the first theme (teal), the page background is
+   the one of the app, so the screen never changes tone when a document finishes loading. Dark mode is switched by the app with
+   ?d=1, which sets the class "d" on <html>; the colours of any other theme come with ?t= (see __theme below). */
 :root{--bg:#f4f8f8;--fg:#161d1d;--mu:#4a5554;--card:#fff;--ac:#0b6e6e;--bd:#bec9c8;--sel:#cce8e6;--on-sel:#051f1f;
   --head:#e2e9e8;--zebra:#eef4f3;--note:#e0eeed;--err-bg:#ffdad6;--err-fg:#410002;--sh:0 1px 3px #0003,0 1px 2px #0002}
 :root.d{--bg:#0b1313;--fg:#dde4e3;--mu:#bec9c8;--card:#151f1f;--ac:#62d5cf;--bd:#3f4948;--sel:#324b4a;--on-sel:#cce8e6;
@@ -92,9 +93,17 @@ a{color:var(--ac)}
 .row span{color:var(--mu);font-size:13px}
 </style>
 <script>
-/* Set before anything is drawn, so that the theme and the text size never flash: ?d=1 is the dark theme, ?z= the text size in percent. */
+/* The colours that a theme sets, in the order of the list: the names of the variables of the style above. */
+var TN=['bg','fg','mu','card','ac','bd','sel','on-sel','head','zebra','note'];
+/* The colours of the theme of the app as eleven RRGGBB values separated by commas, in the order of TN; nothing (or anything else) gives
+   the colours of the style above. It is read from ?t= before anything is drawn, and the app calls it again when the theme or the
+   mode is changed while the document is open. */
+window.__theme=function(s){var st=document.documentElement.style,v=s?String(s).split(','):[],ok=v.length===TN.length;
+  for(var i=0;i<TN.length;i++){if(ok&&/^[0-9a-f]{6}$/i.test(v[i]))st.setProperty('--'+TN[i],'#'+v[i]);else st.removeProperty('--'+TN[i])}};
+/* Set before anything is drawn, so that the theme and the text size never flash: ?d=1 is the dark theme, ?t= the colours of the theme,
+   ?z= the text size in percent. */
 try{var q=new URLSearchParams(location.search),z=+q.get('z');if(q.get('d')==='1')document.documentElement.className='d';
-  if(z>=50&&z<=300)document.documentElement.style.setProperty('--z',z/100)}catch(e){}
+  if(z>=50&&z<=300)document.documentElement.style.setProperty('--z',z/100);window.__theme(q.get('t'))}catch(e){}
 /* The app calls this when the text size is changed while the document is open; the page stays at the same place. */
 window.__zoom=function(p){var e=document.scrollingElement||document.documentElement,r=e.scrollHeight-innerHeight,f=r>0?e.scrollTop/r:0;
   document.documentElement.style.setProperty('--z',Math.min(300,Math.max(50,+p||100))/100);

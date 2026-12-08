@@ -6,8 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * Preferences of the app: how the list is sorted, the reading options and the playback of audio. They live in SharedPreferences, and the
- * properties are Compose state, so a screen that reads one is redrawn when it changes.
+ * Preferences of the app: how the list is sorted, the reading options, the playback of audio and the look of the app. They live in
+ * SharedPreferences, and the properties are Compose state, so a screen that reads one is redrawn when it changes.
  */
 class Settings(c: Context) {
     private val p = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -29,6 +29,18 @@ class Settings(c: Context) {
      * the lock screen. Off: it is played inside the app and stops when the app is left, as it did before.
      */
     var backgroundAudio by mutableStateOf(p.getBoolean("background_audio", true))
+        private set
+
+    /** The theme of the app: the id of one of the [THEMES]. An id that is not known (of a later version) stands for the first theme. */
+    var themeId by mutableStateOf(themeById(p.getString("theme", null)).id)
+        private set
+
+    /** Whether the light colours are used, the dark ones, or whichever the system has on. */
+    var themeMode by mutableStateOf(themeModeOf(p.getString("theme_mode", null)))
+        private set
+
+    /** Whether the screen of a song takes the colour of its background from the cover. */
+    var coverBackground by mutableStateOf(p.getBoolean("cover_background", true))
         private set
 
     /** True once the permission for notifications has been asked for; it is asked a single time. */
@@ -53,6 +65,22 @@ class Settings(c: Context) {
     fun updateBackgroundAudio(on: Boolean) {
         backgroundAudio = on
         p.edit().putBoolean("background_audio", on).apply()
+    }
+
+    fun updateTheme(id: String) {
+        val v = themeById(id).id
+        themeId = v
+        p.edit().putString("theme", v).apply()
+    }
+
+    fun updateThemeMode(mode: ThemeMode) {
+        themeMode = mode
+        p.edit().putString("theme_mode", mode.name).apply()
+    }
+
+    fun updateCoverBackground(on: Boolean) {
+        coverBackground = on
+        p.edit().putBoolean("cover_background", on).apply()
     }
 
     fun markNotificationsAsked() {

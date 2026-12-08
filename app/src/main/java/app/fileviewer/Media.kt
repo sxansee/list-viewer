@@ -52,7 +52,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -94,6 +93,8 @@ private fun restingPlace(p: Player): Long = restingPlace(p.currentPosition, p.du
  * playing. A file that is called video but has only sound is shown as audio once the player knows that, and a file that
  * cannot be played gets an explanation and a way out ([mime] is for handing it to another app). Audio starts by itself,
  * unless [autoPlay] is false: the screen that comes back from the tag editor waits, at the place where it was left, for a tap.
+ * The audio screen tells through [onWash] the wash that its cover calls for (null when there is no cover, or it has no colour of its
+ * own, and when the screen goes away): the screen behind it is painted with that wash.
  */
 @Composable
 fun MediaView(
@@ -106,19 +107,20 @@ fun MediaView(
     settings: Settings,
     onPos: (String, Long) -> Unit,
     onTrack: (String) -> Unit,
-    autoPlay: Boolean = true
+    autoPlay: Boolean = true,
+    onWash: (Wash?) -> Unit = {}
 ) {
     if (video) {
-        VideoView(uri, start, name, mime) { onPos(uri.toString(), it) }
+        VideoView(uri, start, name, mime, onWash) { onPos(uri.toString(), it) }
     } else {
-        AudioView(uri, name, mime, start, playlist, settings, onPos, onTrack, autoPlay)
+        AudioView(uri, name, mime, start, playlist, settings, onPos, onTrack, autoPlay, onWash)
     }
 }
 
 /** A video file: the player of the screen itself, with the picture, or with the audio screen when the file has no picture. */
 @OptIn(UnstableApi::class)
 @Composable
-private fun VideoView(uri: Uri, start: Long, name: String, mime: String, onPos: (Long) -> Unit) {
+private fun VideoView(uri: Uri, start: Long, name: String, mime: String, onWash: (Wash?) -> Unit, onPos: (Long) -> Unit) {
     val ctx = LocalContext.current
     val save = rememberUpdatedState(onPos)
     val player = remember(uri) {
@@ -174,7 +176,7 @@ private fun VideoView(uri: Uri, start: Long, name: String, mime: String, onPos: 
     when {
         failed -> CannotPlay(ctx, uri, mime, failure)
         picture -> VideoSurface(player)
-        else -> AudioPanel(player, name.substringBeforeLast('.', name))
+        else -> AudioPanel(player, name.substringBeforeLast('.', name), onWash)
     }
 }
 
@@ -193,7 +195,8 @@ private fun AudioView(
     settings: Settings,
     onPos: (String, Long) -> Unit,
     onTrack: (String) -> Unit,
-    autoPlay: Boolean
+    autoPlay: Boolean,
+    onWash: (Wash?) -> Unit
 ) {
     val ctx = LocalContext.current
     val activity = remember(ctx) { ctx.findActivity() }
@@ -221,9 +224,9 @@ private fun AudioView(
     val player = session.player
     when {
         session.failed -> CannotPlay(ctx, uri, mime, session.failure)
-        // The service is starting: a blink on the screen's own background.
-        player == null -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
-        else -> AudioPanel(player, name.substringBeforeLast('.', name))
+        // The service is starting: a blink of the wash of the screen.
+        player == null -> Box(Modifier.fillMaxSize())
+        else -> AudioPanel(player, name.substringBeforeLast('.', name), onWash)
     }
 }
 
@@ -341,6 +344,14 @@ fun decodeCover(data: ByteArray, limit: Int): Bitmap? = try {
     null
 }
 
+/** The colour of the cover that [art] holds (see [coverTint]): null when the picture cannot be read or has no colour of its own. */
+private fun tintOfCover(art: ByteArray): Tint? {
+    val small = decodeCover(art, 48) ?: return null
+    val pixels = IntArray(small.width * small.height)
+    small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
+    return coverTint(pixels)
+}
+
 /** The main button: starts, pauses, or starts again from the beginning when the end was reached. */
 private fun pressPlay(p: Player) {
     val state = p.playbackState
@@ -355,7 +366,7 @@ private fun pressPlay(p: Player) {
 }
 
 @Composable
-private fun AudioPanel(p: Player, fallbackTitle: String) {
+private fun AudioPanel(p: Player, fallbackTitle: String, onWash: (Wash?) -> Unit) {
     val ui = remember(p) { PlayerUi(p) }
     DisposableEffect(p) {
         ui.sync()
@@ -377,16 +388,23 @@ private fun AudioPanel(p: Player, fallbackTitle: String) {
     val cover by produceState<Bitmap?>(null, art) {
         value = if (art == null) null else withContext(Dispatchers.IO) { decodeCover(art, 1024) }
     }
+    // The colour of the cover. The screen is painted with a wash of that colour while the person wants it (the screen behind this
+    // panel does that, see Viewer); without a cover, or with one that has no colour of its own, it keeps the wash of the theme.
+    // The wash of the last cover stays until the next one is ready, and then fades into it.
+    val tint by produceState<Tint?>(null, art) {
+        value = if (art == null) null else withContext(Dispatchers.Default) { tintOfCover(art) }
+    }
+    val dark = LocalDark.current
+    val theme = LocalTheme.current
+    val wash = remember(tint, dark, theme) { tint?.let { coverWash(it, dark, theme.roles(dark).background) } }
+    val report = rememberUpdatedState(onWash)
+    LaunchedEffect(wash) { report.value(wash) }
+    DisposableEffect(Unit) { onDispose { report.value(null) } }
     val title = ui.title ?: fallbackTitle
     val sub = listOfNotNull(ui.artist, ui.album).joinToString("  ·  ")
 
-    BoxWithConstraints(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(
-                listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f), MaterialTheme.colorScheme.background)
-            )
-        )
-    ) {
+    // The panel has no background of its own: the wash is painted behind the whole screen, the bar on top included.
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         // A phone held sideways has the cover on the left and everything else on the right.
         val wide = maxWidth > maxHeight
         // Held upright the cover is as wide as the screen allows, but not so tall that the buttons are pushed off a small screen.
@@ -428,7 +446,7 @@ private fun AudioPanel(p: Player, fallbackTitle: String) {
     }
 }
 
-/** The cover of the recording, or the app's own tile with a note when the file has none. */
+/** The cover of the recording, or a tile in the gradient of the theme with a note when the file has none. */
 @Composable
 private fun AudioCover(bitmap: Bitmap?, side: Dp) {
     val shape = RoundedCornerShape(side * 0.09f)
@@ -436,7 +454,7 @@ private fun AudioCover(bitmap: Bitmap?, side: Dp) {
         Modifier
             .size(side)
             .shadow(10.dp, shape)
-            .background(Brush.linearGradient(listOf(Color(0xFF0E7C7B), Color(0xFF063F44)))),
+            .background(themeGradient()),
         contentAlignment = Alignment.Center
     ) {
         if (bitmap != null) {

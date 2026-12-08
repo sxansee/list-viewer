@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -131,7 +132,8 @@ fun HomeScreen(
     settings: Settings,
     onFolder: (String?) -> Unit,
     onChanged: () -> Unit,
-    onOpen: (Uri, List<String>) -> Unit
+    onOpen: (Uri, List<String>) -> Unit,
+    onAppearance: () -> Unit
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -318,9 +320,11 @@ fun HomeScreen(
         }
     }
 
+    // The screen is painted with the soft wash of the theme (the bar on top is see-through, so the wash runs up under it and under the status bar).
     Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.background,
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection).washBackground(),
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             if (selecting) {
                 val chosen = items.filter { it.uri in picked }
@@ -403,6 +407,11 @@ fun HomeScreen(
                                         onClick = { menu = false; importer.launch(arrayOf("*/*")) }
                                     )
                                     DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.menu_appearance)) },
+                                        leadingIcon = { Ico(R.drawable.ic_palette) },
+                                        onClick = { menu = false; onAppearance() }
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text(stringResource(R.string.menu_about)) },
                                         leadingIcon = { Ico(R.drawable.ic_info) },
                                         onClick = { menu = false; about = true }
@@ -413,8 +422,8 @@ fun HomeScreen(
                     },
                     scrollBehavior = scroll,
                     colors = TopAppBarDefaults.largeTopAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        scrolledContainerColor = MaterialTheme.colorScheme.background
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent
                     )
                 )
             }

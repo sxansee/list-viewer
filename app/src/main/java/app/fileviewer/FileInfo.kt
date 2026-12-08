@@ -142,7 +142,7 @@ fun copyText(c: Context, label: String, text: String, done: Int) {
 fun openExternal(c: Context, u: Uri, mime: String) {
     val i = Intent(Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     val ch = Intent.createChooser(i, c.getString(R.string.chooser_open))
-        .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(c, MainActivity::class.java)))
+        .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(c, HostActivity::class.java)))
     try { c.startActivity(ch) } catch (e: Exception) { toast(c, R.string.toast_no_app) }
 }
 

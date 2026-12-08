@@ -3,7 +3,6 @@ package app.fileviewer
 import android.net.Uri
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +68,10 @@ fun Viewer(uri: Uri, queue: List<String>, onNavigate: (Uri) -> Unit, back: () ->
     // comes back waits, at the place where the piece was left, for the person to start it.
     var tagUri by remember { mutableStateOf<String?>(null) }
     var resume by remember { mutableIntStateOf(0) }
+    // The wash behind the screen: the theme's own, or, on the screen of a song whose cover has a colour, the wash of that colour
+    // (the audio screen tells it through [coverWash]) unless the person has switched that off in the settings.
+    var coverWash by remember { mutableStateOf<Wash?>(null) }
+    val wash = (if (settings.coverBackground) coverWash else null) ?: themeWash()
     // Audio is played together with the rest of its queue: the player moves on by itself and the screen follows it, so the
     // name, the menu and the place that is remembered belong to the piece that is playing, not to the file opened first.
     // [playing] survives the screen being taken away by the system, so the screen comes back to the piece that was playing.
@@ -143,7 +147,9 @@ fun Viewer(uri: Uri, queue: List<String>, onNavigate: (Uri) -> Unit, back: () ->
         )
     } else {
         Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
+            modifier = Modifier.fadingWash(wash),
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.onBackground,
             topBar = {
                 TopAppBar(
                     title = {
@@ -272,8 +278,8 @@ fun Viewer(uri: Uri, queue: List<String>, onNavigate: (Uri) -> Unit, back: () ->
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.background,
-                        scrolledContainerColor = MaterialTheme.colorScheme.background
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent
                     )
                 )
             }
@@ -299,13 +305,14 @@ fun Viewer(uri: Uri, queue: List<String>, onNavigate: (Uri) -> Unit, back: () ->
                         }
                     } else {
                         when (info.route) {
-                            Route.PDF -> PdfView(uri, start.toInt(), settings.darkPdf && isSystemInDarkTheme(), pdfHolder, pdfFind) { savePos(it.toLong()) }
+                            Route.PDF -> PdfView(uri, start.toInt(), settings.darkPdf && LocalDark.current, pdfHolder, pdfFind) { savePos(it.toLong()) }
                             Route.IMAGE -> ZoomImage(uri, mime)
                             Route.MEDIA -> MediaView(
                                 uri, info.isVideo(), start, shown, mime, playlist, settings,
                                 { u, place -> store.setPos(u, place) },
                                 { playing = it },
-                                autoPlay = resume == 0
+                                autoPlay = resume == 0,
+                                onWash = { coverWash = it }
                             )
                             Route.HTML, Route.WEB -> WebDoc(uri, info, net, holder, start, settings.textScale, savePos) { found = it }
                         }

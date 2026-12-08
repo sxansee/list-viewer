@@ -316,4 +316,27 @@
     <string name="tag_why_write">The file could not be written.</string>
     <string name="tag_why_readback">After the write the file did not match what was expected.</string>
     <string name="tag_why_internal">An unexpected error.</string>
+
+    <!-- Appearance -->
+    <string name="menu_appearance">Appearance</string>
+    <string name="appearance_title">Appearance</string>
+    <string name="appearance_theme">Theme</string>
+    <string name="appearance_mode">Light or dark</string>
+    <string name="mode_system">Like the phone</string>
+    <string name="mode_light">Light</string>
+    <string name="mode_dark">Dark</string>
+    <string name="appearance_cover">Colour from the cover</string>
+    <string name="appearance_cover_hint">The screen of a song takes the colour of its background from the cover.</string>
+    <string name="appearance_icon">App icon</string>
+    <string name="appearance_icon_hint">The icon changes on the home screen too. Some launchers need a few seconds for that, and a few close the app when the icon is changed.</string>
+    <string name="icon_failed">The icon could not be changed.</string>
+    <string name="theme_teal">Teal</string>
+    <string name="theme_ocean">Ocean</string>
+    <string name="theme_aurora">Aurora</string>
+    <string name="theme_forest">Forest</string>
+    <string name="theme_sunset">Sunset</string>
+    <string name="theme_amber">Amber</string>
+    <string name="theme_berry">Berry</string>
+    <string name="theme_blossom">Blossom</string>
+    <string name="theme_graphite">Graphite</string>
 </resources>

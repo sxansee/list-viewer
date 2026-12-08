@@ -17,7 +17,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -386,7 +385,11 @@ fun WebDoc(
     onPos: (Long) -> Unit,
     onFind: (String) -> Unit
 ) {
-    val dark = if (isSystemInDarkTheme()) 1 else 0
+    // The dark colours are on when the app says so (its own choice in the settings, which need not be the system's).
+    val dark = if (LocalDark.current) 1 else 0
+    // The colours of the theme as the viewer page takes them ("" for the first theme, whose colours the page has itself).
+    val theme = LocalTheme.current
+    val colors = remember(theme, dark) { webColorList(theme, dark == 1) }
     val html = info.route == Route.HTML
     val save = rememberUpdatedState(onPos)
     val ready = remember(uri) { AtomicBoolean(false) }
@@ -399,6 +402,10 @@ fun WebDoc(
     // The page colours are CSS variables switched by the class "d" on <html>, so a theme change needs no reload.
     LaunchedEffect(dark) {
         if (info.route == Route.WEB) holder.view?.evaluateJavascript("document.documentElement.classList.toggle('d', $dark === 1)", null)
+    }
+    // The colours of the theme follow it at once too (the list holds only hex digits and commas, so it is safe inside the quotes).
+    LaunchedEffect(colors) {
+        if (info.route == Route.WEB) holder.view?.evaluateJavascript("window.__theme&&window.__theme('$colors')", null)
     }
     // The size of text follows the reading options at once: the viewer page scales its own text, a web page the browser does.
     LaunchedEffect(zoom) {
@@ -490,7 +497,8 @@ fun WebDoc(
                     }
                 }
                 val url = if (html) "https://$HOST/doc/file"
-                else "https://$HOST/assets/viewer.html?ext=${Uri.encode(info.ext)}&d=$dark&l=${Uri.encode(lang)}&z=$zoom&p=$start"
+                else "https://$HOST/assets/viewer.html?ext=${Uri.encode(info.ext)}&d=$dark&l=${Uri.encode(lang)}&z=$zoom&p=$start" +
+                    (if (colors.isEmpty()) "" else "&t=$colors")
                 loadUrl(url)
             }
         }

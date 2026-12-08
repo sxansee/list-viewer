@@ -16,6 +16,10 @@
   &nbsp;·&nbsp; <b>English</b> | <a href="README.ru.md">Русский</a>
 </p>
 
+<p align="center">
+  <img src="docs/assets/icons.png" width="720" alt="The nine icons of List, one for each theme">
+</p>
+
 ---
 
 ## Features
@@ -33,7 +37,7 @@
 - **Easy bug reports.** **About** copies the version, the kind of build, the Android version, the device and the key that signed the app. After a crash List offers to copy a report with the error (file paths are removed from it).
 - **Your list is safe.** **Back up the list** saves the names, folders and reading places to a small file; **Restore from a backup** brings them back after a reinstall or on a new phone. If Android loses access to a file, **Locate file…** points the entry at it again without losing its name, folder or place.
 - **Plays well with other apps.** Choose *List* from "Open with" in a file manager or messenger, or share files to it from the system *Share* menu. *Back* returns to the app the file came from. Any file can be shared or opened in another app from the ⋮ menu.
-- **Looks at home on your phone.** Light and dark themes follow the system, and the interface is available in English and Russian (it follows the system language).
+- **Looks the way you like.** Nine gradient themes (Teal, Ocean, Aurora, Forest, Sunset, Amber, Berry, Blossom and Graphite), light, dark or like the phone, and an icon on the home screen to match the theme are chosen under **⋮ → Appearance** and apply at once. The screen of a song takes the colour of its background from the cover. The interface is available in English and Russian (it follows the system language).
 
 ## Supported formats
 
@@ -93,7 +97,7 @@ Requirements: JDK 17 and the Android SDK with platform 34 (Android Studio sets b
 # → app/build/outputs/apk/debug/app-debug.apk      (for development; Android runs it noticeably slower)
 
 ./gradlew testDebugUnitTest
-# unit tests of the list, backups, sorting, names, PDF search and marks, the audio queue and arithmetic, zoom arithmetic, file navigation, crash reports and signatures, and of the tag engine, the safe save, the tag form and the repair of an MP3 header (app/src/test)
+# unit tests of the list, backups, sorting, names, PDF search and marks, the audio queue and arithmetic, zoom arithmetic, file navigation, crash reports and signatures, and of the tag engine, the safe save, the tag form, the repair of an MP3 header, the colour maths and the themes (app/src/test)
 
 ./gradlew lintDebug
 # Android Lint report: app/build/reports/lint-results-debug.html
@@ -102,8 +106,8 @@ Requirements: JDK 17 and the Android SDK with platform 34 (Android Studio sets b
 **Automatic builds and releases.** `.github/workflows/build.yml` builds the optimised (release) APK on every push and keeps it for 30 days as a workflow artifact (Actions, open the run, section Artifacts). Every release is a separate entry under *Releases*: push a version tag, and the workflow builds the app and publishes it with `List.apk` attached. The release notes are the section of that version in [CHANGELOG.md](CHANGELOG.md) followed by the generated list of changes.
 
 ```bash
-git tag v2.6.1
-git push origin v2.6.1
+git tag v2.7.0
+git push origin v2.7.0
 ```
 
 A release can also be started by hand from the Actions tab (*Run workflow*, with the version filled in). A version with a suffix, such as `2.5.0-beta.1`, is published as a pre-release. A separate job runs the unit tests next to every build, and another one runs Android Lint; a failing test or a lint finding shows up as a warning and never blocks a release. If the optimiser ever fails, the workflow builds the plain debug APK instead and says so in a warning (the About dialog of such a build says "Debug build"). Dependabot proposes updates of the libraries and of the GitHub Actions once a month. The *Download the APK* link at the top always leads to the newest regular release.
@@ -127,7 +131,7 @@ The package name `app.fileviewer` is kept on purpose, so new versions update exi
 ```
 app/src/main/
 ├── java/app/fileviewer/
-│   ├── MainActivity.kt    entry point, navigation between the two screens, files shared to the app
+│   ├── MainActivity.kt    entry point (the class HostActivity), navigation between the screens, files shared to the app
 │   ├── HomeScreen.kt      file list: search, filters, sorting, selection, folders, backup, undo
 │   ├── HomeParts.kt       the pieces of that screen: rows, folder cards, selection bar
 │   ├── ViewerScreen.kt    top bar, actions and the content for each file type
@@ -149,17 +153,20 @@ app/src/main/
 │   ├── Recents.kt         storage of the list: names, folders, pins, reading places
 │   ├── Backup.kt          the backup file (JSON) and its safe reader
 │   ├── Sorting.kt, Names.kt, Settings.kt
-│   └── Theme.kt, Components.kt
+│   ├── Theme.kt, Type.kt  the colour scheme, type and shapes the app is drawn with, and the wash behind the screens
+│   ├── ThemeColors.kt, ThemeCatalog.kt   the colour maths and the nine themes: the schemes of both modes, the washes, the colour of a cover (plain Kotlin, unit-tested)
+│   ├── AppearanceScreen.kt, AppIcons.kt   the screen of themes and icons, and the switch of the icon on the launcher
+│   └── Components.kt
 ├── assets/
 │   ├── viewer.html, viewer.js    the in-app document viewer
 │   ├── pptx/                     slide-rendering fixes (shapes.js is generated)
 │   └── lib/                      bundled third-party libraries
 └── res/
     ├── values/, values-ru/       English and Russian strings
-    └── drawable/, mipmap-*/      icons and the launcher logo
-app/src/test/                     unit tests (the list, backups, sorting, names, PDF search, audio queue, zoom, navigation, crash reports, the tag engine, the MP3 header repair)
-tools/                            maintenance scripts (PowerPoint layer; Update-List.ps1 applies a project archive on Windows)
-docs/assets/                      logo
+    └── drawable/, mipmap-*/      icons and the nine launcher icons (drawn by tools/build_icons.py)
+app/src/test/                     unit tests (the list, backups, sorting, names, PDF search, audio queue, zoom, navigation, crash reports, the tag engine, the MP3 header repair, colours and themes)
+tools/                            maintenance scripts (PowerPoint layer; build_icons.py draws the launcher icons and the logo; Update-List.ps1 applies a project archive on Windows)
+docs/assets/                      logo and the strip of icons
 ```
 
 **Translations.** Interface strings live in `app/src/main/res/values*/strings.xml`. Texts shown inside documents are in the `T` dictionary at the top of `viewer.js`; the viewer picks its language from the `web_lang` string. To add a language, add a `values-xx/strings.xml` and a matching block in `T`.

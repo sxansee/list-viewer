@@ -18,13 +18,9 @@
         android:enableOnBackInvokedCallback="true"
         android:largeHeap="true"
         android:supportsRtl="true">
-        <activity android:name=".MainActivity" android:exported="true"
+        <activity android:name=".HostActivity" android:exported="true"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode|fontScale|density">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -122,6 +118,72 @@
                 <data android:mimeType="video/*"/>
             </intent-filter>
         </activity>
+        <!-- The icons that can be chosen under "Appearance". Each one is a launcher entry of the same screen (HostActivity) and
+             exactly one of them is enabled at a time (see AppIcons.kt). The first keeps the name MainActivity that the launcher entry of
+             the app has always had, so an icon that was put on the home screen earlier keeps working after the update. -->
+        <activity-alias android:name=".MainActivity" android:targetActivity=".HostActivity" android:exported="true"
+            android:enabled="true" android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconOcean" android:targetActivity=".HostActivity" android:exported="true"
+            android:enabled="false" android:icon="@mipmap/ic_launcher_ocean" android:roundIcon="@mipmap/ic_launcher_ocean_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconAurora" android:targetActivity=".HostActivity" android:exported="true"
+            android:enabled="false" android:icon="@mipmap/ic_launcher_aurora" android:roundIcon="@mipmap/ic_launcher_aurora_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconForest" android:targetActivity=".HostActivity" android:exported="true"
+            android:enabled="false" android:icon="@mipmap/ic_launcher_forest" android:roundIcon="@mipmap/ic_launcher_forest_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconSunset" android:targetActivity=".HostActivity" android:exported="true"
+            android:enabled="false" android:icon="@mipmap/ic_launcher_sunset" android:roundIcon="@mipmap/ic_launcher_sunset_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconAmber" android:targetActivity=".HostActivity" android:exported="true"
+            android:enabled="false" android:icon="@mipmap/ic_launcher_amber" android:roundIcon="@mipmap/ic_launcher_amber_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconBerry" android:targetActivity=".HostActivity" android:exported="true"
+            android:enabled="false" android:icon="@mipmap/ic_launcher_berry" android:roundIcon="@mipmap/ic_launcher_berry_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconBlossom" android:targetActivity=".HostActivity" android:exported="true"
+            android:enabled="false" android:icon="@mipmap/ic_launcher_blossom" android:roundIcon="@mipmap/ic_launcher_blossom_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".IconGraphite" android:targetActivity=".HostActivity" android:exported="true"
+            android:enabled="false" android:icon="@mipmap/ic_launcher_graphite" android:roundIcon="@mipmap/ic_launcher_graphite_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
         <!-- Plays audio with the screen off and in front of other apps. Only the app itself starts it (no other app may bind to it). -->
         <service
             android:name=".PlaybackService"

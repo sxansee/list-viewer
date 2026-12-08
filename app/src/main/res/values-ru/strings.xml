@@ -317,4 +317,27 @@
     <string name="tag_why_write">Не удалось записать файл.</string>
     <string name="tag_why_readback">После записи файл не совпал с ожидаемым.</string>
     <string name="tag_why_internal">Непредвиденная ошибка.</string>
+
+    <!-- Оформление -->
+    <string name="menu_appearance">Оформление</string>
+    <string name="appearance_title">Оформление</string>
+    <string name="appearance_theme">Тема</string>
+    <string name="appearance_mode">Светлая или тёмная</string>
+    <string name="mode_system">Как в телефоне</string>
+    <string name="mode_light">Светлая</string>
+    <string name="mode_dark">Тёмная</string>
+    <string name="appearance_cover">Цвет с обложки</string>
+    <string name="appearance_cover_hint">Фон экрана песни берёт цвет с её обложки.</string>
+    <string name="appearance_icon">Значок приложения</string>
+    <string name="appearance_icon_hint">Значок меняется и на главном экране. Некоторым лаунчерам для этого нужно несколько секунд, а некоторые закрывают приложение при смене значка.</string>
+    <string name="icon_failed">Не удалось сменить значок.</string>
+    <string name="theme_teal">Бирюза</string>
+    <string name="theme_ocean">Океан</string>
+    <string name="theme_aurora">Аврора</string>
+    <string name="theme_forest">Лес</string>
+    <string name="theme_sunset">Закат</string>
+    <string name="theme_amber">Янтарь</string>
+    <string name="theme_berry">Ягода</string>
+    <string name="theme_blossom">Цветение</string>
+    <string name="theme_graphite">Графит</string>
 </resources>

@@ -2,7 +2,6 @@ package app.fileviewer
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +22,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.painterResource
@@ -39,24 +37,24 @@ fun Ico(res: Int, desc: String? = null, modifier: Modifier = Modifier, tint: Col
     Icon(painterResource(res), desc, modifier, tint)
 }
 
-/** The launcher icon as a view: teal gradient tile with the sheet-and-list mark. */
+/** The launcher icon as a view: the gradient tile of a theme (the one that is on, unless [themeId] names another) with the sheet-and-list mark. */
 @Composable
-fun LogoTile(size: Dp, modifier: Modifier = Modifier, desc: String? = null) {
+fun LogoTile(size: Dp, modifier: Modifier = Modifier, desc: String? = null, themeId: String = LocalTheme.current.id) {
     Box(
         modifier
             .size(size)
             .clip(RoundedCornerShape(size * 0.22f))
-            .background(Brush.linearGradient(listOf(Color(0xFF0E7C7B), Color(0xFF063F44)))),
+            .background(themeGradient(themeById(themeId))),
         contentAlignment = Alignment.Center
     ) {
-        Image(painterResource(R.drawable.ic_logo_mark), desc, Modifier.fillMaxSize())
+        Image(painterResource(logoMarkRes(themeId)), desc, Modifier.fillMaxSize())
     }
 }
 
 /** Rounded tile with a short label (the file extension), tinted with the colour of the file family. */
 @Composable
 fun ExtTile(label: String, color: Color, size: Dp = 46.dp) {
-    val dark = isSystemInDarkTheme()
+    val dark = LocalDark.current
     val fg = if (dark) lerp(color, Color.White, 0.45f) else color
     Box(
         Modifier
@@ -97,7 +95,7 @@ fun folderTile(color: Int): Pair<Color, Color> {
     if (c == null) {
         return Pair(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
     }
-    val dark = isSystemInDarkTheme()
+    val dark = LocalDark.current
     return Pair(c.copy(alpha = if (dark) 0.22f else 0.13f), if (dark) lerp(c, Color.White, 0.45f) else c)
 }
 

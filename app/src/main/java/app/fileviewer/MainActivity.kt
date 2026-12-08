@@ -1,12 +1,12 @@
 package app.fileviewer
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -27,7 +27,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 
-class MainActivity : ComponentActivity() {
+// The screen of the app. It is called HostActivity (the file keeps its old name): the name MainActivity now belongs to the launcher
+// entry with the first icon, one of the nine aliases in the manifest, so that an icon on the home screen keeps working after an update.
+class HostActivity : ComponentActivity() {
+    private lateinit var settings: Settings
+
     private var opened by mutableStateOf<Uri?>(null)
 
     /** The files of the list the open file came from, in the order they were shown: what the viewer can step through. */
@@ -38,7 +42,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        settings = Settings(applicationContext)
+        // The window is painted in the colours of the theme before the first frame, so that nothing flashes when the app starts.
+        val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val startDark = isDarkMode(settings.themeMode, systemDark)
+        styleWindow(startDark, themeById(settings.themeId).roles(startDark).background)
         if (savedInstanceState != null) {
             opened = savedInstanceState.getString(KEY_URI)?.let { Uri.parse(it) }
             external = savedInstanceState.getBoolean(KEY_EXTERNAL)
@@ -49,8 +57,9 @@ class MainActivity : ComponentActivity() {
             if (opened == null) warmUpWebView(applicationContext)
         }
         setContent {
-            AppTheme {
+            AppTheme(settings) {
                 App(
+                    settings = settings,
                     uri = opened,
                     queue = queue,
                     onOpen = { u, files ->
@@ -151,16 +160,17 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Two screens, the list of files and the viewer, with a short slide-and-fade between them. */
+/** Two screens, the list of files and the viewer, with a short slide-and-fade between them; the list leads to the screen of the look of the app. */
 @Composable
-fun App(uri: Uri?, queue: List<String>, onOpen: (Uri, List<String>) -> Unit, onNavigate: (Uri) -> Unit, onClose: () -> Unit) {
+fun App(settings: Settings, uri: Uri?, queue: List<String>, onOpen: (Uri, List<String>) -> Unit, onNavigate: (Uri) -> Unit, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val store = remember { Recents(ctx) }
-    val settings = remember { Settings(ctx) }
     var items by remember { mutableStateOf(store.list()) }
     var folders by remember { mutableStateOf(store.folders()) }
     // The open folder is kept here, so that coming back from a document lands in the same folder.
     var folder by rememberSaveable { mutableStateOf<String?>(null) }
+    // The screen of the look of the app (themes, icon) is opened from the menu of the list and goes back to it.
+    var appearance by rememberSaveable { mutableStateOf(false) }
     val refresh: () -> Unit = {
         items = store.list()
         folders = store.folders()
@@ -191,6 +201,8 @@ fun App(uri: Uri?, queue: List<String>, onOpen: (Uri, List<String>) -> Unit, onN
             if (u != null) {
                 // The viewer can rename a file, move it to a folder or note where reading stopped, so the list is reloaded on the way back.
                 Viewer(u, queue, onNavigate, { refresh(); onClose() }, store, settings)
+            } else if (appearance) {
+                AppearanceScreen(settings) { appearance = false }
             } else {
                 HomeScreen(
                     items = items,
@@ -200,7 +212,8 @@ fun App(uri: Uri?, queue: List<String>, onOpen: (Uri, List<String>) -> Unit, onN
                     settings = settings,
                     onFolder = { folder = it },
                     onChanged = refresh,
-                    onOpen = onOpen
+                    onOpen = onOpen,
+                    onAppearance = { appearance = true }
                 )
             }
         }
