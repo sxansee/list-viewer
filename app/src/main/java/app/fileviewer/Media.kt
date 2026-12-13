@@ -235,7 +235,7 @@ private fun AudioView(
  * audio is played with the controls switched on; playback does not wait for the answer and does not depend on it.
  */
 @Composable
-private fun AskForNotifications(wanted: Boolean, settings: Settings) {
+internal fun AskForNotifications(wanted: Boolean, settings: Settings) {
     val ctx = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { _: Boolean -> }
     LaunchedEffect(wanted) {
@@ -292,7 +292,7 @@ private fun VideoSurface(player: Player) {
 
 /** What the audio screen shows, read from the player whenever it reports a change and a few times a second for the moment. */
 @Stable
-private class PlayerUi(private val p: Player) {
+internal class PlayerUi(private val p: Player) {
     /** True when the main button is to show "play" (paused, not started or finished), false when it is to show "pause". */
     var showPlay by mutableStateOf(true)
     var duration by mutableLongStateOf(0L)
@@ -345,8 +345,14 @@ fun decodeCover(data: ByteArray, limit: Int): Bitmap? = try {
 }
 
 /** The colour of the cover that [art] holds (see [coverTint]): null when the picture cannot be read or has no colour of its own. */
-private fun tintOfCover(art: ByteArray): Tint? {
+internal fun tintOfCover(art: ByteArray): Tint? {
     val small = decodeCover(art, 48) ?: return null
+    return tintOfBitmap(small)
+}
+
+/** The colour of a cover that is a picture already (see [coverTint]). A big picture is shrunk first: a few hundred pixels say all that is needed. */
+internal fun tintOfBitmap(bitmap: Bitmap): Tint? {
+    val small = if (bitmap.width > 96 || bitmap.height > 96) Bitmap.createScaledBitmap(bitmap, 48, 48, true) else bitmap
     val pixels = IntArray(small.width * small.height)
     small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
     return coverTint(pixels)
@@ -448,7 +454,7 @@ private fun AudioPanel(p: Player, fallbackTitle: String, onWash: (Wash?) -> Unit
 
 /** The cover of the recording, or a tile in the gradient of the theme with a note when the file has none. */
 @Composable
-private fun AudioCover(bitmap: Bitmap?, side: Dp) {
+internal fun AudioCover(bitmap: Bitmap?, side: Dp) {
     val shape = RoundedCornerShape(side * 0.09f)
     Box(
         Modifier
@@ -466,7 +472,7 @@ private fun AudioCover(bitmap: Bitmap?, side: Dp) {
 }
 
 @Composable
-private fun AudioTitles(title: String, sub: String) {
+internal fun AudioTitles(title: String, sub: String) {
     Text(
         title,
         style = MaterialTheme.typography.headlineSmall,
@@ -490,7 +496,7 @@ private fun AudioTitles(title: String, sub: String) {
 
 /** The seek bar with the moment on the left and the length on the right. Dragging shows where it would land; letting go jumps there. */
 @Composable
-private fun AudioSeek(ui: PlayerUi, p: Player) {
+internal fun AudioSeek(ui: PlayerUi, p: Player) {
     var drag by remember { mutableStateOf<Float?>(null) }
     val total = ui.duration
     val shown = drag ?: if (total > 0L) (ui.position.toFloat() / total).coerceIn(0f, 1f) else 0f

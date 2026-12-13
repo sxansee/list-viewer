@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The "Music" tab shows the audio files that Android has already found on the device. From Android 13 reading them has a permission
+         of its own; before that it is the permission to read the storage. Nothing is written, and nothing is asked for until the person
+         opens the tab and agrees. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
     <!-- Lets the processor stay awake while music is playing with the screen off. -->
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- Music that goes on in the background is a foreground service of the "media playback" kind, with a notification that

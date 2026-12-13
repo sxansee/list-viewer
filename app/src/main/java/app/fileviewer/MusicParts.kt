@@ -1,0 +1,363 @@
+package app.fileviewer
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+/** What the menu of a song can do. [goToAlbum] and [goToArtist] are null when the song has no album, or no artist, to go to. */
+class SongActions(
+    val playNext: () -> Unit,
+    val addToQueue: () -> Unit,
+    val toggleHeart: () -> Unit,
+    val goToAlbum: (() -> Unit)?,
+    val goToArtist: (() -> Unit)?,
+    val share: () -> Unit
+)
+
+private fun sectionLabel(s: MusicSection): Int = when (s) {
+    MusicSection.SONGS -> R.string.music_section_songs
+    MusicSection.ALBUMS -> R.string.music_section_albums
+    MusicSection.ARTISTS -> R.string.music_section_artists
+    MusicSection.FOLDERS -> R.string.music_section_folders
+    MusicSection.FAVOURITES -> R.string.music_section_favourites
+    MusicSection.HISTORY -> R.string.music_section_history
+}
+
+/** The parts of the music tab as a row of chips; the one that is open has a tick. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SectionChips(selected: MusicSection, onSelect: (MusicSection) -> Unit) {
+    LazyRow(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(MusicSection.entries) { s ->
+            FilterChip(
+                selected = selected == s,
+                onClick = { onSelect(s) },
+                label = { Text(stringResource(sectionLabel(s))) },
+                leadingIcon = if (selected == s) {
+                    { Ico(R.drawable.ic_check, null, Modifier.size(18.dp)) }
+                } else {
+                    null
+                }
+            )
+        }
+    }
+}
+
+/** "Play" and "Shuffle" side by side, above a list of songs. */
+@Composable
+fun PlayShuffleBar(onPlay: () -> Unit, onShuffle: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Button(onClick = onPlay, modifier = Modifier.weight(1f).height(48.dp)) {
+            Ico(R.drawable.ic_play, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.music_play))
+        }
+        FilledTonalButton(onClick = onShuffle, modifier = Modifier.weight(1f).height(48.dp)) {
+            Ico(R.drawable.ic_shuffle, null, Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.music_shuffle))
+        }
+    }
+}
+
+/** A heading in a list, in the style of [SectionHeader] but with a text that is not a resource (a name, a count). */
+@Composable
+fun TextHeader(text: String) {
+    Text(
+        text,
+        modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 6.dp),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary
+    )
+}
+
+/** A centred panel with a round icon, a title and a text, and the buttons under them: the permission, nothing found. */
+@Composable
+fun MusicNotice(
+    iconRes: Int,
+    title: String,
+    body: String,
+    modifier: Modifier = Modifier,
+    actions: @Composable ColumnScope.() -> Unit = {}
+) {
+    Column(
+        modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            Modifier.size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Ico(iconRes, null, Modifier.size(32.dp), MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(20.dp))
+        actions()
+    }
+}
+
+/** The card that a row of a list is: rounded, a little lighter than the screen, and it answers a tap. */
+@Composable
+private fun RowCard(onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(cardColor())
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content
+    )
+}
+
+/** The two lines of a row: the name above, what is to be said about it below. */
+@Composable
+private fun RowScope.TitleLines(title: String, detail: String) {
+    Column(Modifier.weight(1f)) {
+        Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            detail,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+fun AlbumRow(album: Album, title: String, detail: String, onClick: () -> Unit) {
+    RowCard(onClick) {
+        SongCover(album.coverSong(), 56.dp)
+        Spacer(Modifier.width(14.dp))
+        TitleLines(title, detail)
+    }
+}
+
+@Composable
+fun ArtistRow(name: String, detail: String, onClick: () -> Unit) {
+    RowCard(onClick) {
+        Box(
+            Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Ico(R.drawable.ic_artist, null, Modifier.size(26.dp), MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+        Spacer(Modifier.width(14.dp))
+        TitleLines(name, detail)
+    }
+}
+
+@Composable
+fun FolderRow(title: String, detail: String, onClick: () -> Unit) {
+    RowCard(onClick) {
+        Box(
+            Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.tertiaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Ico(R.drawable.ic_folder, null, Modifier.size(26.dp), MaterialTheme.colorScheme.onTertiaryContainer)
+        }
+        Spacer(Modifier.width(14.dp))
+        TitleLines(title, detail)
+    }
+}
+
+/**
+ * A song in a list. A tap plays it (the screen decides what is queued with it), a long press or the button at the end opens the menu.
+ * [number] is the number of the song on its album, shown in place of the cover on the page of an album; [current] marks the song that is
+ * in the player, and [heart] a song that is a favourite.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun SongRow(
+    song: Song,
+    detail: String,
+    number: Int?,
+    current: Boolean,
+    heart: Boolean,
+    onClick: () -> Unit,
+    actions: SongActions
+) {
+    val haptic = LocalHapticFeedback.current
+    var menu by remember { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(if (current) scheme.secondaryContainer else cardColor())
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    menu = true
+                }
+            )
+            .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (number != null) {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                if (current) {
+                    Ico(R.drawable.ic_music_note, null, Modifier.size(22.dp), scheme.primary)
+                } else {
+                    Text(
+                        if (number > 0) number.toString() else "–",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.onSurfaceVariant
+                    )
+                }
+            }
+        } else {
+            SongCover(song, 48.dp)
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                song.title,
+                style = MaterialTheme.typography.titleMedium,
+                color = if (current) scheme.primary else scheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                detail,
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (heart) {
+            Spacer(Modifier.width(8.dp))
+            Ico(R.drawable.ic_heart_filled, stringResource(R.string.cd_favourite), Modifier.size(16.dp), scheme.primary)
+        }
+        Text(
+            formatClock(song.durationMs),
+            modifier = Modifier.padding(start = 8.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = scheme.onSurfaceVariant
+        )
+        Box {
+            IconButton(onClick = { menu = true }) {
+                Ico(R.drawable.ic_more_vert, stringResource(R.string.cd_more))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.music_play_next)) },
+                    leadingIcon = { Ico(R.drawable.ic_skip_next) },
+                    onClick = {
+                        menu = false
+                        actions.playNext()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.music_add_queue)) },
+                    leadingIcon = { Ico(R.drawable.ic_queue) },
+                    onClick = {
+                        menu = false
+                        actions.addToQueue()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (heart) R.string.music_favourite_remove else R.string.music_favourite_add)) },
+                    leadingIcon = { Ico(if (heart) R.drawable.ic_heart_filled else R.drawable.ic_heart) },
+                    onClick = {
+                        menu = false
+                        actions.toggleHeart()
+                    }
+                )
+                val toAlbum = actions.goToAlbum
+                if (toAlbum != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.music_go_album)) },
+                        leadingIcon = { Ico(R.drawable.ic_album) },
+                        onClick = {
+                            menu = false
+                            toAlbum()
+                        }
+                    )
+                }
+                val toArtist = actions.goToArtist
+                if (toArtist != null) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.music_go_artist)) },
+                        leadingIcon = { Ico(R.drawable.ic_artist) },
+                        onClick = {
+                            menu = false
+                            toArtist()
+                        }
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.action_share)) },
+                    leadingIcon = { Ico(R.drawable.ic_share) },
+                    onClick = {
+                        menu = false
+                        actions.share()
+                    }
+                )
+            }
+        }
+    }
+}

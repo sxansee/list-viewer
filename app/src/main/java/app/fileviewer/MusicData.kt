@@ -1,0 +1,141 @@
+package app.fileviewer
+
+import android.content.Context
+import android.os.SystemClock
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * The music of the device as the screens see it: the library read from the media store, the songs with a heart, the songs played lately.
+ * There is one of it for the whole run of the app, so the music tab opens with the library already there. It is used on the main thread;
+ * the media store is read and the library is built on other threads, and what comes of that is published here as Compose state.
+ */
+@Stable
+class MusicData private constructor(private val app: Context) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** One reading or building at a time, so that a slow scan and a quick change of the shortest length cannot publish out of turn. */
+    private val lock = Mutex()
+    private val store = musicStore(app)
+    private val favourites = Favourites(store)
+    private val history = History(store)
+
+    /** The library without the audio that is shorter than the chosen length. It is [Library.EMPTY] until the first scan has finished. */
+    var library by mutableStateOf(Library.EMPTY)
+        private set
+
+    /** True once a scan has finished: before that "no music" cannot be said yet. */
+    var loaded by mutableStateOf(false)
+        private set
+
+    /** True while the media store is being read. */
+    var scanning by mutableStateOf(false)
+        private set
+
+    /** The keys (see [songKey]) of the songs with a heart, the one marked last first; every row of a list asks this. */
+    var hearts by mutableStateOf<Set<String>>(favourites.keys().toSet())
+        private set
+
+    /** The songs played lately, the latest first. */
+    var played by mutableStateOf(history.entries())
+        private set
+
+    /** Everything that the media store gave at the last scan, before the short audio was left out. */
+    private var raw: List<Song>? = null
+
+    /** The shortest length (in seconds) the library was built for, and the one that is wanted now. */
+    private var builtFor = -1
+    private var wanted = DEFAULT_MIN_SECONDS
+    private var scannedAt = 0L
+
+    /**
+     * Reads the media store and builds the library again. Nothing happens when a scan is going on, or when the library was read less
+     * than [maxAgeMs] milliseconds ago. The songs that are shown stay where they are until the new library is ready.
+     */
+    fun scan(maxAgeMs: Long = 0L) {
+        if (scanning) return
+        if (loaded && SystemClock.elapsedRealtime() - scannedAt < maxAgeMs) return
+        scanning = true
+        scope.launch {
+            try {
+                lock.withLock {
+                    val songs = withContext(Dispatchers.IO) { scanMusic(app) }
+                    raw = songs
+                    build(songs)
+                    scannedAt = SystemClock.elapsedRealtime()
+                }
+            } finally {
+                scanning = false
+            }
+        }
+    }
+
+    /** Leaves out the audio shorter than [seconds] (and brings the rest back) without reading the media store again. */
+    fun limit(seconds: Int) {
+        if (seconds == wanted) return
+        wanted = seconds
+        scope.launch {
+            lock.withLock {
+                val songs = raw
+                if (songs != null && builtFor != wanted) build(songs)
+            }
+        }
+    }
+
+    private suspend fun build(songs: List<Song>) {
+        val seconds = wanted
+        val built = withContext(Dispatchers.Default) { buildLibrary(songs.filter { it.durationMs >= seconds * 1000L }) }
+        builtFor = seconds
+        library = built
+        loaded = true
+    }
+
+    fun isHeart(song: Song): Boolean = song.key in hearts
+
+    /** Puts a heart on the song, or takes it off. */
+    fun toggleHeart(song: Song) {
+        favourites.toggle(song.key)
+        hearts = favourites.keys().toSet()
+    }
+
+    /** The songs with a heart that the library has, the one marked last first. */
+    fun favouriteSongs(): List<Song> {
+        val lib = library
+        return hearts.mapNotNull { lib.songByKey(it) }
+    }
+
+    /** Notes that the song was played just now. */
+    fun notePlayed(song: Song) {
+        history.add(song.key)
+        played = history.entries()
+    }
+
+    fun clearHistory() {
+        history.clear()
+        played = history.entries()
+    }
+
+    /** The songs played lately that the library has, the latest first, each with the time it was played. */
+    fun playedSongs(): List<Pair<Song, Long>> {
+        val lib = library
+        return played.mapNotNull { e -> lib.songByKey(e.key)?.let { Pair(it, e.time) } }
+    }
+
+    companion object {
+        @Volatile
+        private var instance: MusicData? = null
+
+        /** The one [MusicData] of the app. */
+        fun of(ctx: Context): MusicData =
+            instance ?: synchronized(this) { instance ?: MusicData(ctx.applicationContext).also { instance = it } }
+    }
+}

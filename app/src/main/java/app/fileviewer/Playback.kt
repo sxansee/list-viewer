@@ -50,6 +50,20 @@ fun mediaItemsOf(list: Playlist): List<MediaItem> = list.tracks.map { track ->
         .build()
 }
 
+/** A song of the library as an item of a player: the address is also the id, and the tags known so far are shown until the file's own come. */
+fun mediaItemOf(song: Song): MediaItem = MediaItem.Builder()
+    .setMediaId(song.uri)
+    .setUri(song.uri)
+    .setMediaMetadata(
+        MediaMetadata.Builder()
+            .setTitle(song.title)
+            .setArtist(song.artist)
+            .setAlbumTitle(song.album)
+            .setAlbumArtist(song.albumArtist)
+            .build()
+    )
+    .build()
+
 /** The activity that a context belongs to, or null (a service, for example). */
 fun Context.findActivity(): Activity? {
     var c: Context = this
@@ -97,6 +111,10 @@ class PositionSaver(private val player: Player, private val save: (String, Long)
 object PlaybackLink {
     private var current: Player? = null
     private val waiting = ArrayList<(Player) -> Unit>()
+    private val watchers = ArrayList<(Player?) -> Unit>()
+
+    /** The player of the service right now, or null when the service is not running (or its player is being let go). */
+    val player: Player? get() = current
 
     /** Calls [callback] with the player of the service: now when the service is running, else as soon as it has started. */
     fun whenReady(callback: (Player) -> Unit) {
@@ -108,23 +126,44 @@ object PlaybackLink {
         waiting.remove(callback)
     }
 
+    /** Calls [callback] at once with the player of the service (or null), and again each time that changes: a player that comes, or goes. */
+    fun watch(callback: (Player?) -> Unit) {
+        watchers.add(callback)
+        callback(current)
+    }
+
+    fun unwatch(callback: (Player?) -> Unit) {
+        watchers.remove(callback)
+    }
+
+    private fun tell(p: Player?) {
+        if (watchers.isEmpty()) return
+        for (w in ArrayList(watchers)) w(p)
+    }
+
     /** The service has its player. */
     fun publish(player: Player) {
         current = player
-        if (waiting.isEmpty()) return
-        val calls = ArrayList(waiting)
-        waiting.clear()
-        for (call in calls) call(player)
+        if (waiting.isNotEmpty()) {
+            val calls = ArrayList(waiting)
+            waiting.clear()
+            for (call in calls) call(player)
+        }
+        tell(player)
     }
 
     /** The screen is done with the player, which is about to be stopped: nobody else may pick it up. */
     fun detach() {
+        if (current == null) return
         current = null
+        tell(null)
     }
 
     /** The service is gone with its [player]. */
     fun gone(player: Player) {
-        if (current === player) current = null
+        if (current !== player) return
+        current = null
+        tell(null)
     }
 }
 
@@ -290,6 +329,9 @@ class AudioSession(
             played = true
             if (now != opened) onTrack(now)
         } else {
+            // The player may have been left shuffled or repeating by the music of the library: the files of a list play in their order, once.
+            p.shuffleModeEnabled = false
+            p.repeatMode = Player.REPEAT_MODE_OFF
             p.setMediaItems(mediaItemsOf(playlist), playlist.start, start)
             p.prepare()
             p.playWhenReady = autoPlay

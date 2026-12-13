@@ -43,6 +43,30 @@ class Settings(c: Context) {
     var coverBackground by mutableStateOf(p.getBoolean("cover_background", true))
         private set
 
+    /** The tab of the app that was open last: the files, or the music. */
+    var tab by mutableStateOf(enumNamed(p.getString("tab", null), AppTab.FILES))
+        private set
+
+    /** Whether the songs of the music library are played in random order. */
+    var musicShuffle by mutableStateOf(p.getBoolean("music_shuffle", false))
+        private set
+
+    /** What the player does when a song of the library ends. */
+    var musicRepeat by mutableStateOf(enumNamed(p.getString("music_repeat", null), Repeat.OFF))
+        private set
+
+    /** The order of the songs in the music library. */
+    var musicSort by mutableStateOf(enumNamed(p.getString("music_sort", null), SongSort.TITLE))
+        private set
+
+    /** Audio shorter than this many seconds is left out of the music library (voice messages, short sounds); 0 shows everything. */
+    var musicMinSeconds by mutableStateOf(cleanMinSeconds(p.getInt("music_min_seconds", DEFAULT_MIN_SECONDS)))
+        private set
+
+    /** The part of the music tab that was open last. */
+    var musicSection by mutableStateOf(enumNamed(p.getString("music_section", null), MusicSection.SONGS))
+        private set
+
     /** True once the permission for notifications has been asked for; it is asked a single time. */
     val notificationsAsked: Boolean get() = p.getBoolean("notifications_asked", false)
 
@@ -81,6 +105,37 @@ class Settings(c: Context) {
     fun updateCoverBackground(on: Boolean) {
         coverBackground = on
         p.edit().putBoolean("cover_background", on).apply()
+    }
+
+    fun updateTab(v: AppTab) {
+        tab = v
+        p.edit().putString("tab", v.name).apply()
+    }
+
+    fun updateMusicShuffle(on: Boolean) {
+        musicShuffle = on
+        p.edit().putBoolean("music_shuffle", on).apply()
+    }
+
+    fun updateMusicRepeat(v: Repeat) {
+        musicRepeat = v
+        p.edit().putString("music_repeat", v.name).apply()
+    }
+
+    fun updateMusicSort(v: SongSort) {
+        musicSort = v
+        p.edit().putString("music_sort", v.name).apply()
+    }
+
+    fun updateMusicMinSeconds(seconds: Int) {
+        val v = cleanMinSeconds(seconds)
+        musicMinSeconds = v
+        p.edit().putInt("music_min_seconds", v).apply()
+    }
+
+    fun updateMusicSection(v: MusicSection) {
+        musicSection = v
+        p.edit().putString("music_section", v.name).apply()
     }
 
     fun markNotificationsAsked() {

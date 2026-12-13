@@ -133,7 +133,8 @@ fun HomeScreen(
     onFolder: (String?) -> Unit,
     onChanged: () -> Unit,
     onOpen: (Uri, List<String>) -> Unit,
-    onAppearance: () -> Unit
+    onAppearance: () -> Unit,
+    bottomBar: @Composable () -> Unit = {}
 ) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -429,6 +430,8 @@ fun HomeScreen(
             }
         },
         snackbarHost = { SnackbarHost(snack) },
+        // The switch between the tabs (and the mini player) is not wanted while files are being selected: the bar on top has the actions then.
+        bottomBar = { if (!selecting) bottomBar() },
         floatingActionButton = {
             if ((items.isNotEmpty() || current != null) && !selecting) {
                 ExtendedFloatingActionButton(

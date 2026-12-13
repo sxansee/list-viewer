@@ -3,6 +3,60 @@
 The newest version is first. The section of a version is what the release page shows for it (the list of commits that
 GitHub generates comes below it).
 
+## 2.8.0 — 2026-12-12
+
+### Your music, in a tab of its own
+- **A Music tab.** The home screen now has a bar at the bottom with two tabs: *Files* (the list that List has always had) and
+  *Music*. The tab that was open is remembered.
+- **The music of the phone.** The Music tab lists what Android's media library knows about the phone: **songs**, **albums**,
+  **artists** and **folders** (the memory of the phone and a memory card are told apart), and your **favourites** and
+  **history**. The lists are headed by the first letter of the name (a `#` for names that do not start with a letter), and
+  the songs can be put in order by title, artist, album, date added or length. The first time, List asks for the permission
+  to read audio files (*Music and audio* on Android 13 and newer, *Storage* on older versions); if it was refused for good,
+  the screen leads to the settings of the app. Ringtones, notification sounds and alarms are left out, and so is audio shorter
+  than 15 seconds (a voice message is not a song): **⋮ → Short audio…** chooses 15, 30 or 60 seconds, or shows everything.
+  **⋮ → Refresh the list** reads the library again; it is also read when you come back to the tab or to the app.
+- **Search.** One field searches artists, albums, songs and folders together. It does not mind capitals, accents (“é” is “e”)
+  or the two dots of the Russian “ё”, and the best answers come first.
+- **Albums, artists and folders have pages.** The page of an album shows the cover, the artist and the year, how long it plays,
+  and its songs in the order of the disc; the page of an artist lists the albums, then all the songs; the page of a folder
+  its songs. Each has *Play* and *Shuffle*, and *Back* returns to the page before.
+- **The menu of a song** (the ⋮ at its end, or a long press): *Play next*, *Add to the queue*, *Add to favourites* (the heart),
+  *Go to the album*, *Go to the artist* and share.
+- **A mini player and a player.** While something is queued, a small player lies above the bar of the tabs, whichever tab is
+  open: the cover, the title and the artist, play / pause, the next song and a thin line that shows how far the song has
+  gone. A tap on it opens the player of the whole screen: the cover (the wash behind it takes its colour from the cover, as on
+  the screen of a song), the seek bar, shuffle, the previous song, play / pause, the next song, repeat (off, all songs, this
+  song), the heart, the place in the queue and the queue itself. **⋮ → Stop playback** ends it.
+- **The queue.** It lists the songs in the order they will be heard (also when shuffled) and marks the one that is playing; a
+  tap jumps to a song, the cross takes one out. A song can be put right after the one that is playing, or at the end.
+- **Shuffle and repeat are remembered.** *Play* plays a list in its order and *Shuffle* in a random one; a list of more than
+  3,000 songs is cut to that many (around the song you tapped, or picked at random when shuffled).
+- **Favourites and history.** The heart marks a song (up to 5,000 of them). The history lists the songs that were played for
+  at least five seconds, the latest first, under the headings of the days (the last 300 songs); **⋮ → Clear history** empties
+  it. Both are kept under the place of the file, not under the number that the media library gave it, so they survive a new
+  scan.
+- **Music goes on with the screen off**, with the controls in the notification and on the lock screen, as the audio files of
+  the list do. A song that cannot be played is passed over; when none of them can, List says so.
+
+### Good to know
+- The music of the library always plays through the background service: the switch for playing in the background on the
+  audio screen is for the files of the list. Swiping List away from the list of recent apps stops the music.
+- The Music tab shows what Android has indexed. A file that is not in the media library (for example one in a folder that has
+  a `.nomedia` file) is not listed; *Refresh the list* looks again after new music was copied to the phone.
+- The new permission is only for listing and playing the music of the phone. Nothing is uploaded, and no file is changed.
+
+### Changes inside
+- `MusicLibrary.kt` (songs, albums, artists, folders, their order and the letters that head them), `MusicSearch.kt`,
+  `MusicQueue.kt` (what goes into the queue, and the order of a shuffled one), `MusicModes.kt` and `MusicStore.kt` (hearts
+  and history) are plain Kotlin and unit-tested. `MusicScanner.kt` reads the media library, `MusicData.kt` and
+  `MusicHub.kt` bring the library and the player to the screens as Compose state, `Covers.kt` loads and keeps the covers,
+  and `MusicScreen.kt`, `MusicParts.kt`, `MusicBar.kt` and `NowPlaying.kt` are the screens.
+- The audio screen of a file of the list and the player of the library share one player. Whoever takes it over now puts the
+  shuffle and the repeat of the earlier music out first, so a file of the list is never played shuffled by accident.
+- 627 unit tests in all (86 new: the library, the search, the queue and the shuffle order, the hearts and the history, and a
+  test that checks every string and picture that the music screens use).
+
 ## 2.7.0 — 2026-12-08
 
 ### Themes and icons of your own

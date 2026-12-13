@@ -8,17 +8,22 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -160,7 +165,11 @@ class HostActivity : ComponentActivity() {
     }
 }
 
-/** Two screens, the list of files and the viewer, with a short slide-and-fade between them; the list leads to the screen of the look of the app. */
+/**
+ * The screens of the app: the viewer, and the two tabs of the home screen (the list of files and the music), with a short slide-and-fade between them
+ * and the viewer; the list leads to the screen of the look of the app. The music tab has a mini player at its foot that opens the player of the
+ * whole screen, which lies over whichever tab is open.
+ */
 @Composable
 fun App(settings: Settings, uri: Uri?, queue: List<String>, onOpen: (Uri, List<String>) -> Unit, onNavigate: (Uri) -> Unit, onClose: () -> Unit) {
     val ctx = LocalContext.current
@@ -177,6 +186,24 @@ fun App(settings: Settings, uri: Uri?, queue: List<String>, onOpen: (Uri, List<S
     }
     // The report of a crash is offered once, on the list (not on top of a document that another app has just opened).
     var crash by remember { mutableStateOf(crashStore(ctx).unseen()) }
+
+    // The music library, and the hub that plays it through the player of the playback service. The hub follows that player while the app is on
+    // the screen; the music itself goes on in the service when the app is left.
+    val music = remember { MusicData.of(ctx) }
+    val hub = remember { MusicHub(ctx.applicationContext, music, settings) }
+    DisposableEffect(hub) {
+        hub.connect()
+        onDispose { hub.disconnect() }
+    }
+    // While a file is open its viewer looks after the failures of the player itself.
+    SideEffect { hub.viewerOpen = uri != null }
+    // The player of the whole screen; it is closed when the music stops (and it is never open without music).
+    var player by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(hub.active) { if (!hub.active) player = false }
+    // The foot of both tabs: the mini player and the switch between the tabs.
+    val chrome: @Composable () -> Unit = {
+        BottomChrome(hub, settings, settings.tab, { settings.updateTab(it) }, { player = true })
+    }
 
     LaunchedEffect(uri) {
         if (uri != null) store.add(uri)
@@ -203,6 +230,8 @@ fun App(settings: Settings, uri: Uri?, queue: List<String>, onOpen: (Uri, List<S
                 Viewer(u, queue, onNavigate, { refresh(); onClose() }, store, settings)
             } else if (appearance) {
                 AppearanceScreen(settings) { appearance = false }
+            } else if (settings.tab == AppTab.MUSIC) {
+                MusicScreen(settings, music, hub, chrome)
             } else {
                 HomeScreen(
                     items = items,
@@ -213,9 +242,18 @@ fun App(settings: Settings, uri: Uri?, queue: List<String>, onOpen: (Uri, List<S
                     onFolder = { folder = it },
                     onChanged = refresh,
                     onOpen = onOpen,
-                    onAppearance = { appearance = true }
+                    onAppearance = { appearance = true },
+                    bottomBar = chrome
                 )
             }
+        }
+        AnimatedVisibility(
+            visible = player && hub.active && uri == null,
+            modifier = Modifier.fillMaxSize(),
+            enter = fadeIn(tween(200)) + slideInVertically(tween(300)) { it / 6 },
+            exit = fadeOut(tween(160)) + slideOutVertically(tween(260)) { it / 6 }
+        ) {
+            NowPlayingScreen(hub, music, settings) { player = false }
         }
         val report = crash
         if (report != null && uri == null) {
