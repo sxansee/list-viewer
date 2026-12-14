@@ -126,3 +126,103 @@ class History(
         const val MAX = 300
     }
 }
+
+/** A number for a text (FNV-1a over its characters): what [LengthFixes] knows a song by, so that its lines stay short. */
+internal fun textHash(s: String): Long {
+    var h = -3750763034362895579L
+    for (ch in s) h = (h xor ch.code.toLong()) * 1099511628211L
+    return h
+}
+
+/**
+ * What was found out about the length of the MP3 files. The media store gives some of them a length that is longer than they play (a file that was
+ * cut after its header was written still says the old length), and the player, which knows better, shows the true one; so the list and the player
+ * told two different times for one song. Each file is looked at once (see [repairedLengthMs]) and the answer is kept under its key and its size:
+ * a file that has changed since is looked at again. A line is `hash TAB size TAB length`, the hash in hexadecimal, the length in milliseconds and 0
+ * for a file whose length is right.
+ */
+class LengthFixes(private val store: TextStore) {
+    private class Entry(val size: Long, val ms: Long)
+
+    private val entries = HashMap<Long, Entry>()
+    private var dirty = false
+
+    init {
+        for (line in (store.get(KEY) ?: "").split('\n')) {
+            val f = line.split('\t')
+            if (f.size != 3) continue
+            val h = try {
+                java.lang.Long.parseUnsignedLong(f[0], 16)
+            } catch (e: NumberFormatException) {
+                continue
+            }
+            val size = f[1].toLongOrNull() ?: continue
+            val ms = f[2].toLongOrNull() ?: continue
+            if (size >= 0L && ms >= 0L) entries[h] = Entry(size, ms)
+        }
+    }
+
+    /** True when the file was looked at already (and has not changed since). */
+    @Synchronized
+    fun known(song: Song): Boolean {
+        val e = entries[textHash(song.key)]
+        return e != null && e.size == song.size
+    }
+
+    /** The true length of the song in milliseconds when the media store's is wrong, else null. */
+    @Synchronized
+    fun lengthOf(song: Song): Long? {
+        val e = entries[textHash(song.key)] ?: return null
+        return if (e.size == song.size && e.ms > 0L) e.ms else null
+    }
+
+    /**
+     * Notes what the look at the file found: [ms] is the true length when the media store's is wrong, and 0 when it is right. Returns true when
+     * the length that the song is shown with is not the same as before.
+     */
+    @Synchronized
+    fun record(song: Song, ms: Long): Boolean {
+        val before = lengthOf(song)
+        entries[textHash(song.key)] = Entry(song.size, ms.coerceAtLeast(0L))
+        dirty = true
+        return before != lengthOf(song)
+    }
+
+    /** [songs] with the lengths that were found for them; the same list when none of them needs one. */
+    @Synchronized
+    fun apply(songs: List<Song>): List<Song> {
+        if (entries.isEmpty()) return songs
+        var changed = false
+        val out = ArrayList<Song>(songs.size)
+        for (s in songs) {
+            val ms = lengthOf(s)
+            if (ms != null && ms != s.durationMs) {
+                out.add(s.withDuration(ms))
+                changed = true
+            } else {
+                out.add(s)
+            }
+        }
+        return if (changed) out else songs
+    }
+
+    /** Forgets the files that are not in [songs] any more (nothing is forgotten when there are no songs: the scan may have failed). */
+    @Synchronized
+    fun retain(songs: List<Song>) {
+        if (songs.isEmpty()) return
+        val keep = HashSet<Long>()
+        for (s in songs) keep.add(textHash(s.key))
+        if (entries.keys.retainAll(keep)) dirty = true
+    }
+
+    @Synchronized
+    fun save() {
+        if (!dirty) return
+        store.put(KEY, entries.entries.joinToString("\n") { (h, e) -> java.lang.Long.toHexString(h) + "\t" + e.size + "\t" + e.ms })
+        dirty = false
+    }
+
+    companion object {
+        const val KEY = "lengths"
+    }
+}

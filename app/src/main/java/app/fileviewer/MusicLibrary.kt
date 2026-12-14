@@ -139,6 +139,16 @@ class Song(
 ) {
     val key: String = songKey(volume, folder, fileName, id)
 
+    /** The same song with another length: the one the media store gives is wrong for some files (see [LengthFixes]). */
+    fun withDuration(ms: Long): Song =
+        Song(id, uri, title, artist, album, albumArtist, albumId, ms, track, disc, year, size, added, volume, folder, fileName, mime)
+
+    /** True when [o] is the same song in everything the lists show and the library is built from. */
+    fun sameAs(o: Song): Boolean =
+        id == o.id && uri == o.uri && title == o.title && artist == o.artist && album == o.album && albumArtist == o.albumArtist &&
+            albumId == o.albumId && durationMs == o.durationMs && track == o.track && disc == o.disc && year == o.year && size == o.size &&
+            added == o.added && volume == o.volume && folder == o.folder && fileName == o.fileName && mime == o.mime
+
     // What the texts look like in a search (see [searchForm]) and in sorting, made once because lists are long.
     val titleForm: String = searchForm(title)
     private val artistForm: String = if (artist == null) "" else searchForm(artist)
@@ -225,6 +235,29 @@ class Library(
     companion object {
         val EMPTY = Library(emptyList(), emptyList(), emptyList(), emptyList())
     }
+}
+
+/** True when the two lists hold the same songs in the same order (see [Song.sameAs]): a library built again from them would be the same. */
+fun sameSongs(a: List<Song>, b: List<Song>): Boolean {
+    if (a === b) return true
+    if (a.size != b.size) return false
+    for (i in a.indices) if (!a[i].sameAs(b[i])) return false
+    return true
+}
+
+/** What the media store calls the album of a file at the top of a storage (the folder it sits in has the name of the storage). */
+private val STORAGE_FOLDER = Regex("^(?:0|sdcard|emulated|self|primary|[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4})$")
+
+/**
+ * True when the album of a file is only the name of its folder. The media store gives a file that has no album tag the name of the folder it is
+ * in ("Download", "Telegram Audio") as its album, and a list that showed it would name the folder under every song. A file with a number on
+ * its album ([track] above zero) has an album of its own, even when the folder is named like it.
+ */
+fun isFolderAlbum(album: String?, folder: String, track: Int): Boolean {
+    if (album == null || track > 0) return false
+    val name = folder.trim('/').substringAfterLast('/')
+    if (name.isEmpty()) return STORAGE_FOLDER.matches(album.trim())
+    return sortKey(album) == sortKey(name)
 }
 
 /** How the songs are put in order. */

@@ -1,13 +1,16 @@
 package app.fileviewer
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -27,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -103,10 +108,12 @@ private fun MiniPlayer(hub: MusicHub, onOpen: () -> Unit) {
                 }
             }
             IconButton(onClick = { hub.togglePlay() }) {
-                Ico(
-                    if (hub.showPlay) R.drawable.ic_play else R.drawable.ic_pause,
-                    stringResource(if (hub.showPlay) R.string.audio_play else R.string.audio_pause)
-                )
+                Crossfade(targetState = hub.showPlay, animationSpec = tween(140), label = "mini-sign") { play ->
+                    Ico(
+                        if (play) R.drawable.ic_play else R.drawable.ic_pause,
+                        stringResource(if (play) R.string.audio_play else R.string.audio_pause)
+                    )
+                }
             }
             IconButton(onClick = { hub.next() }, enabled = hub.hasNext) {
                 Ico(R.drawable.ic_skip_next, stringResource(R.string.cd_next_track))
@@ -116,7 +123,10 @@ private fun MiniPlayer(hub: MusicHub, onOpen: () -> Unit) {
     }
 }
 
-/** A thin line along the bottom edge of the mini player, filled as far as the song has gone. */
+/**
+ * A thin line along the bottom edge of the mini player, filled with the gradient of the theme as far as the song has gone. The player is read twice a second:
+ * the line glides from one reading to the next instead of jumping, and it is only drawn (the layout of the bar is not put together again).
+ */
 @Composable
 private fun MiniProgress(player: Player) {
     var fraction by remember { mutableFloatStateOf(0f) }
@@ -127,7 +137,16 @@ private fun MiniProgress(player: Player) {
             delay(500)
         }
     }
-    Box(Modifier.fillMaxWidth().height(3.dp).background(MaterialTheme.colorScheme.outlineVariant)) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(MaterialTheme.colorScheme.primary))
-    }
+    val shown by animateFloatAsState(fraction, tween(500, easing = LinearEasing), label = "mini-progress")
+    val track = MaterialTheme.colorScheme.outlineVariant
+    val fill = themeGradient()
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(3.dp)
+            .drawBehind {
+                drawRect(track)
+                drawRect(fill, size = Size(size.width * shown, size.height))
+            }
+    )
 }

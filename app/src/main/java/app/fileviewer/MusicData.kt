@@ -29,6 +29,10 @@ class MusicData private constructor(private val app: Context) {
     private val favourites = Favourites(store)
     private val history = History(store)
 
+    /** What was found about the true length of the MP3 files (see [LengthFixes]); it has a preferences file of its own, read when it is first needed. */
+    private val fixes by lazy { LengthFixes(PrefsStore(app.getSharedPreferences("lengths", Context.MODE_PRIVATE))) }
+    private var looking = false
+
     /** The library without the audio that is shorter than the chosen length. It is [Library.EMPTY] until the first scan has finished. */
     var library by mutableStateOf(Library.EMPTY)
         private set
@@ -76,6 +80,40 @@ class MusicData private constructor(private val app: Context) {
             } finally {
                 scanning = false
             }
+            lookAtLengths()
+        }
+    }
+
+    /**
+     * Looks at the MP3 files that have not been looked at yet (one by one, on another thread) for a length that the media store gets wrong; when it
+     * finds one, the library is built again with the true length. A file is looked at once: what was found is kept.
+     */
+    private fun lookAtLengths() {
+        if (looking) return
+        val songs = raw ?: return
+        looking = true
+        scope.launch {
+            try {
+                val found = withContext(Dispatchers.IO) {
+                    var any = false
+                    for (song in songs) {
+                        if (!isMp3(song) || fixes.known(song)) continue
+                        val ms = lookAtLength(app, song) ?: continue
+                        if (fixes.record(song, ms)) any = true
+                    }
+                    fixes.retain(songs)
+                    fixes.save()
+                    any
+                }
+                if (found) {
+                    lock.withLock {
+                        val again = raw
+                        if (again != null) build(again)
+                    }
+                }
+            } finally {
+                looking = false
+            }
         }
     }
 
@@ -93,9 +131,13 @@ class MusicData private constructor(private val app: Context) {
 
     private suspend fun build(songs: List<Song>) {
         val seconds = wanted
-        val built = withContext(Dispatchers.Default) { buildLibrary(songs.filter { it.durationMs >= seconds * 1000L }) }
+        val built = withContext(Dispatchers.Default) {
+            buildLibrary(fixes.apply(songs).filter { it.durationMs >= seconds * 1000L })
+        }
         builtFor = seconds
-        library = built
+        // A library that holds just what the one on the screen holds is left where it is: nothing would change for the person, but every list
+        // would be put together again (and a list that is torn down and built in the same moment is where the layout of the screen has stopped).
+        if (!sameSongs(library.songs, built.songs)) library = built
         loaded = true
     }
 

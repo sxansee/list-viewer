@@ -96,17 +96,21 @@ fun scanMusic(ctx: Context): List<Song> {
                 val fileName = display.ifEmpty { data?.substringAfterLast('/').orEmpty() }
                 val title = cleanTag(c.text(iTitle)) ?: fileName.substringBeforeLast('.', fileName).trim().ifEmpty { "?" }
                 val raw = c.int(iTrack)
+                val track = trackNumber(raw)
+                val tagAlbum = cleanTag(c.text(iAlbum))
+                // The store names the album of a file that has no album tag after its folder; that is no album, and the folder is not told under the song.
+                val folderAlbum = isFolderAlbum(tagAlbum, place.second, track)
                 out.add(
                     Song(
                         id = id,
                         uri = ContentUris.withAppendedId(base, id).toString(),
                         title = title,
                         artist = cleanTag(c.text(iArtist)),
-                        album = cleanTag(c.text(iAlbum)),
+                        album = if (folderAlbum) null else tagAlbum,
                         albumArtist = cleanTag(c.text(iAlbumArtist)),
-                        albumId = c.long(iAlbumId),
+                        albumId = if (folderAlbum) 0L else c.long(iAlbumId),
                         durationMs = c.long(iDuration).coerceAtLeast(0L),
-                        track = trackNumber(raw),
+                        track = track,
                         disc = discNumber(raw),
                         year = c.int(iYear).coerceAtLeast(0),
                         size = c.long(iSize),

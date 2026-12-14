@@ -361,6 +361,7 @@
     <string name="music_empty_title">Музыка не найдена</string>
     <string name="music_empty_body">Android не нашёл на устройстве аудиофайлов. Положите их в папку Music или откройте файл на вкладке «Файлы».</string>
     <string name="music_rescan">Обновить список</string>
+    <string name="music_rescanned">Список обновлён: %1$s</string>
     <string name="music_no_results_hint">Проверьте написание или введите меньше слов.</string>
     <string name="music_play">Играть</string>
     <string name="music_shuffle">Перемешать</string>

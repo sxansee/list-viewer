@@ -11,7 +11,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -26,13 +25,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,14 +47,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -501,18 +496,19 @@ internal fun AudioSeek(ui: PlayerUi, p: Player) {
     val total = ui.duration
     val shown = drag ?: if (total > 0L) (ui.position.toFloat() / total).coerceIn(0f, 1f) else 0f
     Column(Modifier.fillMaxWidth()) {
-        Slider(
+        SeekBar(
             value = shown,
-            onValueChange = { drag = it },
-            onValueChangeFinished = {
+            enabled = total > 0L,
+            dragging = drag != null,
+            onChange = { drag = it },
+            onFinish = {
                 val f = drag
                 if (f != null && total > 0L) {
                     p.seekTo((f * total).toLong())
                     ui.sync()
                 }
                 drag = null
-            },
-            enabled = total > 0L
+            }
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
@@ -532,8 +528,6 @@ internal fun AudioSeek(ui: PlayerUi, p: Player) {
 /** Speed on the left, ten seconds back, play / pause, ten seconds forward; the right side is left empty to keep the middle in the middle. */
 @Composable
 private fun AudioButtons(ui: PlayerUi, p: Player) {
-    val playText = stringResource(R.string.audio_play)
-    val pauseText = stringResource(R.string.audio_pause)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             TextButton(onClick = {
@@ -548,24 +542,10 @@ private fun AudioButtons(ui: PlayerUi, p: Player) {
             ui.sync()
         }
         Spacer(Modifier.width(8.dp))
-        Box(
-            Modifier
-                .size(72.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
-                .clickable(role = Role.Button, onClickLabel = if (ui.showPlay) playText else pauseText) {
-                    pressPlay(p)
-                    ui.sync()
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Ico(
-                if (ui.showPlay) R.drawable.ic_play else R.drawable.ic_pause,
-                if (ui.showPlay) playText else pauseText,
-                Modifier.size(36.dp),
-                MaterialTheme.colorScheme.onPrimary
-            )
-        }
+        PlayPauseButton(ui.showPlay, {
+            pressPlay(p)
+            ui.sync()
+        })
         Spacer(Modifier.width(8.dp))
         SkipButton(R.drawable.ic_forward, stringResource(R.string.audio_forward)) {
             p.seekTo(seekBy(p.currentPosition, SKIP_MS, p.duration))

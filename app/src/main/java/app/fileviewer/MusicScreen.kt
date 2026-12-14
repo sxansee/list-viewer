@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -44,6 +45,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -82,11 +84,14 @@ private const val FOLDER = "folder:"
 private class Found(val query: String, val results: SearchResults)
 
 /**
- * What the rows of the lists need to do their work: play, put a heart, share, open a page. Made once for the screen. The texts are read from the
- * resources when a row asks, so they follow the language of the system.
+ * What the rows of the lists need to do their work: play, put a heart, share, open a page. Made once for the screen, and it is the menu of every song
+ * of it (see [SongMenu]). The texts are read from the resources when a row asks, so they follow the language of the system.
  */
-private class MusicUi(val ctx: Context, val hub: MusicHub, val data: MusicData, private val push: (String) -> Unit) {
+private class MusicUi(val ctx: Context, val hub: MusicHub, val data: MusicData, private val push: (String) -> Unit) : SongMenu {
     private val res: Resources get() = ctx.resources
+
+    /** The page that is on the screen (null for the lists of the tab): a song is not sent to the page it is already on. Set by the screen. */
+    var page: String? = null
 
     val unknownArtist: String get() = res.getString(R.string.music_unknown_artist)
     val unknownAlbum: String get() = res.getString(R.string.music_unknown_album)
@@ -140,30 +145,25 @@ private class MusicUi(val ctx: Context, val hub: MusicHub, val data: MusicData, 
         return count + "  ·  " + where
     }
 
-    /**
-     * What the menu of a song can do. A song is not sent to the page it is already on, and a song without an artist (or an album) has no page to go to.
-     */
-    fun actions(song: Song, page: String?): SongActions {
-        val lib = data.library
-        val toAlbum = song.album != null && page != ALBUM + song.albumKey && lib.album(song.albumKey) != null
-        val toArtist = song.artist != null && page != ARTIST + song.artistKey && lib.artist(song.artistKey) != null
-        return SongActions(
-            playNext = { queued(R.string.music_added_next) { hub.playNext(song) } },
-            addToQueue = { queued(R.string.music_added_queue) { hub.addToQueue(song) } },
-            toggleHeart = { data.toggleHeart(song) },
-            goToAlbum = if (toAlbum) {
-                { openAlbum(song.albumKey) }
-            } else {
-                null
-            },
-            goToArtist = if (toArtist) {
-                { openArtist(song.artistKey) }
-            } else {
-                null
-            },
-            share = { shareFile(ctx, Uri.parse(song.uri), song.mime ?: "audio/*") }
-        )
-    }
+    // ---- the menu of a song
+
+    override fun playNext(song: Song) = queued(R.string.music_added_next) { hub.playNext(song) }
+
+    override fun addToQueue(song: Song) = queued(R.string.music_added_queue) { hub.addToQueue(song) }
+
+    override fun toggleHeart(song: Song) = data.toggleHeart(song)
+
+    override fun canGoToAlbum(song: Song): Boolean =
+        song.album != null && page != ALBUM + song.albumKey && data.library.album(song.albumKey) != null
+
+    override fun goToAlbum(song: Song) = openAlbum(song.albumKey)
+
+    override fun canGoToArtist(song: Song): Boolean =
+        song.artist != null && page != ARTIST + song.artistKey && data.library.artist(song.artistKey) != null
+
+    override fun goToArtist(song: Song) = openArtist(song.artistKey)
+
+    override fun share(song: Song) = shareFile(ctx, Uri.parse(song.uri), song.mime ?: "audio/*")
 
     /** Queues a song and says so; with nothing playing the song simply starts, and there is nothing to say. */
     private fun queued(message: Int, job: () -> Unit) {
@@ -267,17 +267,29 @@ private fun PageSummary(cover: Song?, withCover: Boolean, lines: List<String>) {
 
 // ---- the rows of the lists
 
+// What kind of item a row of a list is. The lazy list keeps the pieces of the rows that have scrolled away and builds the rows that come in from
+// them: pieces of a row of the same kind fit, pieces of a row of another kind have to be taken apart and built over, which costs much more.
+private const val KIND_SEARCH = "search"
+private const val KIND_CHIPS = "chips"
+private const val KIND_PLAY = "play"
+private const val KIND_HEADER = "header"
+private const val KIND_SONG = "song"
+private const val KIND_ALBUM = "album"
+private const val KIND_ARTIST = "artist"
+private const val KIND_FOLDER = "folder"
+private const val KIND_HEAD = "head"
+private const val KIND_NOTICE = "notice"
+
 /** The songs from [from] up to [to] of [songs] as rows. Tapping one plays the whole of [songs] from it. [detail] makes the line under a song. */
 private fun LazyListScope.songRows(
     songs: List<Song>,
     from: Int,
     to: Int,
     ui: MusicUi,
-    page: String?,
     numbered: Boolean = false,
     detail: (Song) -> String
 ) {
-    items(to - from, key = { "s-" + songs[from + it].key }) { i ->
+    items(to - from, key = { "s-" + songs[from + it].key }, contentType = { KIND_SONG }) { i ->
         val at = from + i
         val song = songs[at]
         SongRow(
@@ -287,7 +299,7 @@ private fun LazyListScope.songRows(
             current = ui.hub.mediaId == song.uri,
             heart = song.key in ui.data.hearts,
             onClick = { ui.hub.play(songs, at) },
-            actions = ui.actions(song, page)
+            menu = ui
         )
     }
 }
@@ -295,17 +307,17 @@ private fun LazyListScope.songRows(
 /** The songs of a listing under the letters that head them; without letters (by date, by length) in one run. */
 private fun LazyListScope.songList(listing: SongListing, ui: MusicUi) {
     if (listing.runs.isEmpty()) {
-        songRows(listing.songs, 0, listing.songs.size, ui, null) { ui.songLine(it) }
+        songRows(listing.songs, 0, listing.songs.size, ui) { ui.songLine(it) }
         return
     }
     for ((letter, range) in listing.runs) {
-        item(key = "letter-songs-$letter-${range.first}") { TextHeader(letter) }
-        songRows(listing.songs, range.first, range.last + 1, ui, null) { ui.songLine(it) }
+        item(key = "letter-songs-$letter-${range.first}", contentType = KIND_HEADER) { TextHeader(letter) }
+        songRows(listing.songs, range.first, range.last + 1, ui) { ui.songLine(it) }
     }
 }
 
 private fun LazyListScope.albumRows(albums: List<Album>, from: Int, to: Int, ui: MusicUi, prefix: String, withArtist: Boolean = true) {
-    items(to - from, key = { prefix + albums[from + it].key }) { i ->
+    items(to - from, key = { prefix + albums[from + it].key }, contentType = { KIND_ALBUM }) { i ->
         val album = albums[from + i]
         AlbumRow(album, album.title ?: ui.unknownAlbum, ui.albumLine(album, withArtist)) { ui.openAlbum(album.key) }
     }
@@ -313,13 +325,13 @@ private fun LazyListScope.albumRows(albums: List<Album>, from: Int, to: Int, ui:
 
 private fun LazyListScope.albumList(albums: List<Album>, runs: List<Pair<String, IntRange>>, ui: MusicUi) {
     for ((letter, range) in runs) {
-        item(key = "letter-albums-$letter-${range.first}") { TextHeader(letter) }
+        item(key = "letter-albums-$letter-${range.first}", contentType = KIND_HEADER) { TextHeader(letter) }
         albumRows(albums, range.first, range.last + 1, ui, "album-")
     }
 }
 
 private fun LazyListScope.artistRows(artists: List<Artist>, from: Int, to: Int, ui: MusicUi, prefix: String) {
-    items(to - from, key = { prefix + artists[from + it].key }) { i ->
+    items(to - from, key = { prefix + artists[from + it].key }, contentType = { KIND_ARTIST }) { i ->
         val artist = artists[from + i]
         ArtistRow(artist.name ?: ui.unknownArtist, ui.artistLine(artist)) { ui.openArtist(artist.key) }
     }
@@ -327,13 +339,13 @@ private fun LazyListScope.artistRows(artists: List<Artist>, from: Int, to: Int, 
 
 private fun LazyListScope.artistList(artists: List<Artist>, runs: List<Pair<String, IntRange>>, ui: MusicUi) {
     for ((letter, range) in runs) {
-        item(key = "letter-artists-$letter-${range.first}") { TextHeader(letter) }
+        item(key = "letter-artists-$letter-${range.first}", contentType = KIND_HEADER) { TextHeader(letter) }
         artistRows(artists, range.first, range.last + 1, ui, "artist-")
     }
 }
 
 private fun LazyListScope.folderRows(folders: List<MusicFolder>, ui: MusicUi, prefix: String) {
-    items(folders.size, key = { prefix + folders[it].key }) { i ->
+    items(folders.size, key = { prefix + folders[it].key }, contentType = { KIND_FOLDER }) { i ->
         val folder = folders[i]
         FolderRow(ui.folderName(folder), ui.folderLine(folder)) { ui.openFolder(folder.key) }
     }
@@ -347,8 +359,8 @@ private fun LazyListScope.historyRows(played: List<Pair<Song, Long>>, ui: MusicU
         val bucket = dayBucket(played[from].second)
         var to = from
         while (to + 1 < played.size && dayBucket(played[to + 1].second) == bucket) to++
-        item(key = "when-$bucket-$from") { SectionHeader(bucketTitle(bucket)) }
-        songRows(songs, from, to + 1, ui, null) { ui.songLine(it) }
+        item(key = "when-$bucket-$from", contentType = KIND_HEADER) { SectionHeader(bucketTitle(bucket)) }
+        songRows(songs, from, to + 1, ui) { ui.songLine(it) }
         from = to + 1
     }
 }
@@ -356,64 +368,64 @@ private fun LazyListScope.historyRows(played: List<Pair<Song, Long>>, ui: MusicU
 /** What a search found: the artists, the albums, the songs and the folders, each under its heading. */
 private fun LazyListScope.searchRows(found: SearchResults, ui: MusicUi) {
     if (found.artists.isNotEmpty()) {
-        item(key = "found-artists") { SectionHeader(R.string.music_section_artists) }
+        item(key = "found-artists", contentType = KIND_HEADER) { SectionHeader(R.string.music_section_artists) }
         artistRows(found.artists, 0, found.artists.size, ui, "found-artist-")
     }
     if (found.albums.isNotEmpty()) {
-        item(key = "found-albums") { SectionHeader(R.string.music_section_albums) }
+        item(key = "found-albums", contentType = KIND_HEADER) { SectionHeader(R.string.music_section_albums) }
         albumRows(found.albums, 0, found.albums.size, ui, "found-album-")
     }
     if (found.songs.isNotEmpty()) {
-        item(key = "found-songs") { SectionHeader(R.string.music_section_songs) }
-        songRows(found.songs, 0, found.songs.size, ui, null) { ui.songLine(it) }
+        item(key = "found-songs", contentType = KIND_HEADER) { SectionHeader(R.string.music_section_songs) }
+        songRows(found.songs, 0, found.songs.size, ui) { ui.songLine(it) }
     }
     if (found.folders.isNotEmpty()) {
-        item(key = "found-folders") { SectionHeader(R.string.music_section_folders) }
+        item(key = "found-folders", contentType = KIND_HEADER) { SectionHeader(R.string.music_section_folders) }
         folderRows(found.folders, ui, "found-folder-")
     }
 }
 
 // ---- the pages
 
-private fun LazyListScope.albumPage(album: Album, ui: MusicUi, page: String) {
-    item(key = "head") {
+private fun LazyListScope.albumPage(album: Album, ui: MusicUi) {
+    item(key = "head", contentType = KIND_HEAD) {
         PageSummary(
             cover = album.coverSong(),
             withCover = true,
             lines = listOf(ui.albumHead(album), ui.songs(album.songs.size) + "  ·  " + formatClock(album.durationMs))
         )
     }
-    item(key = "play") { PlayShuffleBar({ ui.hub.playInOrder(album.songs) }, { ui.hub.playShuffled(album.songs) }) }
-    songRows(album.songs, 0, album.songs.size, ui, page, numbered = true) { it.artist ?: ui.unknownArtist }
+    item(key = "play", contentType = KIND_PLAY) { PlayShuffleBar({ ui.hub.playInOrder(album.songs) }, { ui.hub.playShuffled(album.songs) }) }
+    songRows(album.songs, 0, album.songs.size, ui, numbered = true) { it.artist ?: ui.unknownArtist }
 }
 
-private fun LazyListScope.artistPage(artist: Artist, ui: MusicUi, page: String) {
-    item(key = "head") {
+private fun LazyListScope.artistPage(artist: Artist, ui: MusicUi) {
+    item(key = "head", contentType = KIND_HEAD) {
         PageSummary(
             cover = null,
             withCover = false,
             lines = listOf(ui.artistLine(artist), formatClock(artist.songs.sumOf { it.durationMs }))
         )
     }
-    item(key = "play") { PlayShuffleBar({ ui.hub.playInOrder(artist.songs) }, { ui.hub.playShuffled(artist.songs) }) }
+    item(key = "play", contentType = KIND_PLAY) { PlayShuffleBar({ ui.hub.playInOrder(artist.songs) }, { ui.hub.playShuffled(artist.songs) }) }
     if (artist.albums.isNotEmpty()) {
-        item(key = "albums") { SectionHeader(R.string.music_section_albums) }
+        item(key = "albums", contentType = KIND_HEADER) { SectionHeader(R.string.music_section_albums) }
         albumRows(artist.albums, 0, artist.albums.size, ui, "album-", withArtist = false)
-        item(key = "songs") { SectionHeader(R.string.music_section_songs) }
+        item(key = "songs", contentType = KIND_HEADER) { SectionHeader(R.string.music_section_songs) }
     }
-    songRows(artist.songs, 0, artist.songs.size, ui, page) { it.album ?: ui.unknownAlbum }
+    songRows(artist.songs, 0, artist.songs.size, ui) { it.album ?: ui.unknownAlbum }
 }
 
-private fun LazyListScope.folderPage(folder: MusicFolder, ui: MusicUi, page: String) {
-    item(key = "head") {
+private fun LazyListScope.folderPage(folder: MusicFolder, ui: MusicUi) {
+    item(key = "head", contentType = KIND_HEAD) {
         PageSummary(
             cover = null,
             withCover = false,
             lines = listOf(ui.folderLine(folder), formatClock(folder.songs.sumOf { it.durationMs }))
         )
     }
-    item(key = "play") { PlayShuffleBar({ ui.hub.playInOrder(folder.songs) }, { ui.hub.playShuffled(folder.songs) }) }
-    songRows(folder.songs, 0, folder.songs.size, ui, page) { ui.songLine(it) }
+    item(key = "play", contentType = KIND_PLAY) { PlayShuffleBar({ ui.hub.playInOrder(folder.songs) }, { ui.hub.playShuffled(folder.songs) }) }
+    songRows(folder.songs, 0, folder.songs.size, ui) { ui.songLine(it) }
 }
 
 // ---- the screen
@@ -497,6 +509,15 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
 
     val ui = remember(ctx, hub, data) { MusicUi(ctx, hub, data) { key -> stack = stack + key } }
     val page = stack.lastOrNull()
+    SideEffect { ui.page = page }
+    // "Refresh the list" says when it is done, also when there was nothing new (the lists then stay as they are, and nothing else would show that it ran).
+    var rescanAsked by remember { mutableStateOf(false) }
+    LaunchedEffect(data.scanning) {
+        if (rescanAsked && !data.scanning) {
+            rescanAsked = false
+            Toast.makeText(ctx, ctx.getString(R.string.music_rescanned, ui.songs(data.library.songs.size)), Toast.LENGTH_SHORT).show()
+        }
+    }
     val album = page?.takeIf { it.startsWith(ALBUM) }?.let { lib.album(it.substring(ALBUM.length)) }
     val artist = page?.takeIf { it.startsWith(ARTIST) }?.let { lib.artist(it.substring(ARTIST.length)) }
     val folder = page?.takeIf { it.startsWith(FOLDER) }?.let { lib.folder(it.substring(FOLDER.length)) }
@@ -569,7 +590,7 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.music_rescan)) },
                                     leadingIcon = { Ico(R.drawable.ic_refresh) },
-                                    onClick = { menu = false; data.scan() }
+                                    onClick = { menu = false; rescanAsked = true; data.scan() }
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.music_menu_min)) },
@@ -644,7 +665,7 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
                     stringResource(R.string.music_empty_body)
                 ) {
                     Spacer(Modifier.height(20.dp))
-                    OutlinedButton(onClick = { data.scan() }) { Text(stringResource(R.string.music_rescan)) }
+                    OutlinedButton(onClick = { rescanAsked = true; data.scan() }) { Text(stringResource(R.string.music_rescan)) }
                     TextButton(onClick = { askMin = true }) { Text(stringResource(R.string.music_menu_min)) }
                 }
             }
@@ -654,11 +675,10 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
                 state = pageState,
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
-                val key = page.orEmpty()
                 when {
-                    album != null -> albumPage(album, ui, key)
-                    artist != null -> artistPage(artist, ui, key)
-                    folder != null -> folderPage(folder, ui, key)
+                    album != null -> albumPage(album, ui)
+                    artist != null -> artistPage(artist, ui)
+                    folder != null -> folderPage(folder, ui)
                     else -> Unit
                 }
             }
@@ -668,7 +688,7 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
                 state = topState,
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
-                item(key = "search") {
+                item(key = "search", contentType = KIND_SEARCH) {
                     SearchField(
                         value = query,
                         hint = stringResource(R.string.music_search_hint),
@@ -678,36 +698,38 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
                 }
                 if (q.isNotEmpty()) {
                     if (found.query == q && found.results.isEmpty) {
-                        item(key = "found-none") { Hint(R.string.no_results, R.string.music_no_results_hint) }
+                        item(key = "found-none", contentType = KIND_NOTICE) { Hint(R.string.no_results, R.string.music_no_results_hint) }
                     } else {
                         searchRows(found.results, ui)
                     }
                 } else {
-                    item(key = "chips") { SectionChips(section) { settings.updateMusicSection(it) } }
+                    item(key = "chips", contentType = KIND_CHIPS) { SectionChips(section) { settings.updateMusicSection(it) } }
                     when (section) {
                         MusicSection.SONGS -> {
                             val l = listing
                             if (l != null) {
-                                item(key = "play") { PlayShuffleBar({ hub.playInOrder(l.songs) }, { hub.playShuffled(l.songs) }) }
+                                item(key = "play", contentType = KIND_PLAY) { PlayShuffleBar({ hub.playInOrder(l.songs) }, { hub.playShuffled(l.songs) }) }
                                 songList(l, ui)
                             }
                         }
 
+                        // The lists are drawn from the library the runs of letters were made for: when the library is read again, the lists stay on the
+                        // screen as they are until the runs of the new one are ready (a list that were blanked in between would be torn down and built again).
                         MusicSection.ALBUMS -> {
                             val r = runs
-                            if (r != null && r.first === lib) albumList(lib.albums, r.second.albums, ui)
+                            if (r != null) albumList(r.first.albums, r.second.albums, ui)
                         }
 
                         MusicSection.ARTISTS -> {
                             val r = runs
-                            if (r != null && r.first === lib) artistList(lib.artists, r.second.artists, ui)
+                            if (r != null) artistList(r.first.artists, r.second.artists, ui)
                         }
 
                         MusicSection.FOLDERS -> folderRows(lib.folders, ui, "folder-")
 
                         MusicSection.FAVOURITES -> {
                             if (liked.isEmpty()) {
-                                item(key = "favourites-empty") {
+                                item(key = "favourites-empty", contentType = KIND_NOTICE) {
                                     MusicNotice(
                                         R.drawable.ic_heart,
                                         stringResource(R.string.music_favourites_empty_title),
@@ -715,14 +737,14 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
                                     )
                                 }
                             } else {
-                                item(key = "play") { PlayShuffleBar({ hub.playInOrder(liked) }, { hub.playShuffled(liked) }) }
-                                songRows(liked, 0, liked.size, ui, null) { ui.songLine(it) }
+                                item(key = "play", contentType = KIND_PLAY) { PlayShuffleBar({ hub.playInOrder(liked) }, { hub.playShuffled(liked) }) }
+                                songRows(liked, 0, liked.size, ui) { ui.songLine(it) }
                             }
                         }
 
                         MusicSection.HISTORY -> {
                             if (played.isEmpty()) {
-                                item(key = "history-empty") {
+                                item(key = "history-empty", contentType = KIND_NOTICE) {
                                     MusicNotice(
                                         R.drawable.ic_history,
                                         stringResource(R.string.music_history_empty_title),

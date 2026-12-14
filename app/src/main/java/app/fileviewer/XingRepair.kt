@@ -117,27 +117,36 @@ private fun putUnsignedInt(out: ByteArray, at: Int, v: Long) {
  * frame count that goes with it, worked out from the average size of a frame that the frame itself declares. Only the
  * beginning of the audio is searched, and only a stream that begins like MP3 (tags, then frames) is looked at.
  */
-fun repairedXingFrames(reader: StreamReader, total: Long): List<StreamPatch> {
+fun repairedXingFrames(reader: StreamReader, total: Long): List<StreamPatch> = xingFixes(reader, total).map { it.patch }
+
+/**
+ * A Xing or Info frame that promised more than the stream holds: the [patch] that makes its numbers true, the number of [frames] it
+ * says after that, and the second and third byte of its header ([b1] and [b2]), which tell the sample rate.
+ */
+internal class XingFix(val patch: StreamPatch, val frames: Long, val b1: Int, val b2: Int)
+
+/** Every frame of the stream that needs a patch, in the order they lie in the stream (see [repairedXingFrames]). */
+internal fun xingFixes(reader: StreamReader, total: Long): List<XingFix> {
     if (total <= 0L) return emptyList()
     val start = audioStartOf(reader, total)
     val w = reader.read(start, SEARCH_BYTES)
     if (w.size < 4) return emptyList()
     // Without a tag the stream has to start with a frame itself.
     if (start == 0L && (w[0].toInt() and 0xFF != 0xFF || (w[1].toInt() and 0xE0) != 0xE0)) return emptyList()
-    val patches = ArrayList<StreamPatch>()
+    val fixes = ArrayList<XingFix>()
     var m = 0
     while (m + NUMBERS_AT + 8 <= w.size) {
         if (isMarker(w, m)) {
-            val patch = repairFor(w, m, start, total)
-            if (patch != null) patches.add(patch)
+            val fix = repairFor(w, m, start, total)
+            if (fix != null) fixes.add(fix)
         }
         m++
     }
-    return patches
+    return fixes
 }
 
-/** The patch for the marker at [m] of the searched bytes [w] (which begin at [start] of the stream), or null when it needs none. */
-private fun repairFor(w: ByteArray, m: Int, start: Long, total: Long): StreamPatch? {
+/** The fix for the marker at [m] of the searched bytes [w] (which begin at [start] of the stream), or null when it needs none. */
+private fun repairFor(w: ByteArray, m: Int, start: Long, total: Long): XingFix? {
     // The marker is only one when it sits where the frame it belongs to keeps it.
     var frameAt = -1
     for (base in intArrayOf(36, 21, 13)) {
@@ -167,7 +176,44 @@ private fun repairFor(w: ByteArray, m: Int, start: Long, total: Long): StreamPat
     val bytes = ByteArray(8)
     putUnsignedInt(bytes, 0, fixedFrames)
     putUnsignedInt(bytes, 4, real)
-    return StreamPatch(start + m + NUMBERS_AT, bytes)
+    return XingFix(
+        StreamPatch(start + m + NUMBERS_AT, bytes),
+        fixedFrames,
+        w[frameAt + 1].toInt() and 0xFF,
+        w[frameAt + 2].toInt() and 0xFF
+    )
+}
+
+private val RATES_MPEG1 = intArrayOf(44100, 48000, 32000)
+private val RATES_MPEG2 = intArrayOf(22050, 24000, 16000)
+private val RATES_MPEG25 = intArrayOf(11025, 12000, 8000)
+
+/** The sample rate that the second and third byte of a frame header say ([b1] has the version, [b2] the rate), or 0 when they say none. */
+internal fun sampleRateOf(b1: Int, b2: Int): Int {
+    val index = (b2 shr 2) and 3
+    if (index == 3) return 0
+    return when ((b1 shr 3) and 3) {
+        3 -> RATES_MPEG1[index]
+        2 -> RATES_MPEG2[index]
+        0 -> RATES_MPEG25[index]
+        else -> 0
+    }
+}
+
+/** How many samples a Layer III frame holds: 1152 in MPEG 1, 576 in MPEG 2 and 2.5. */
+internal fun samplesPerFrameOf(b1: Int): Int = if ((b1 shr 3) and 3 == 3) 1152 else 576
+
+/**
+ * How long, in milliseconds, the player thinks a stream of [total] bytes is once the frames that promise too much are repaired: the first of them
+ * counts its frames (the numbers the player reads), each frame is a fixed number of samples. Null when no frame needs repair (the length that
+ * the file says is then the one the player shows) or when the stream is not one the repair knows. The media store, which believes
+ * the wrong numbers, lists such a file longer than it plays.
+ */
+fun repairedLengthMs(reader: StreamReader, total: Long): Long? {
+    val fix = xingFixes(reader, total).firstOrNull() ?: return null
+    val rate = sampleRateOf(fix.b1, fix.b2)
+    if (rate <= 0) return null
+    return fix.frames * samplesPerFrameOf(fix.b1) * 1000L / rate
 }
 
 /**

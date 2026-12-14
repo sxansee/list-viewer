@@ -360,6 +360,7 @@
     <string name="music_empty_title">No music found</string>
     <string name="music_empty_body">Android has not found any audio files on this device. Put some into the Music folder, or open a file on the Files tab.</string>
     <string name="music_rescan">Refresh the list</string>
+    <string name="music_rescanned">List refreshed: %1$s</string>
     <string name="music_no_results_hint">Check the spelling, or try fewer words.</string>
     <string name="music_play">Play</string>
     <string name="music_shuffle">Shuffle</string>

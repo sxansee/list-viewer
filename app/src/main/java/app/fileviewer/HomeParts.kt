@@ -61,15 +61,30 @@ import java.util.Calendar
 
 // The pieces of the home screen (see HomeScreen.kt): search, folders, filter chips, rows, the empty state, About.
 
-/** 0 = today, 1 = yesterday, 2 = within the last week, 3 = earlier (or unknown). */
-fun dayBucket(t: Long): Int {
-    if (t <= 0L) return 3
+/** The start of a day, found for a given minute: a list of files asks for it once per row, and a calendar is not cheap to make. */
+private class DayStart(val minute: Long, val start: Long)
+
+@Volatile
+private var dayStart = DayStart(-1L, 0L)
+
+private fun startOfToday(): Long {
+    val minute = System.currentTimeMillis() / 60_000L
+    val known = dayStart
+    if (known.minute == minute) return known.start
     val cal = Calendar.getInstance()
     cal.set(Calendar.HOUR_OF_DAY, 0)
     cal.set(Calendar.MINUTE, 0)
     cal.set(Calendar.SECOND, 0)
     cal.set(Calendar.MILLISECOND, 0)
-    val today = cal.timeInMillis
+    val made = DayStart(minute, cal.timeInMillis)
+    dayStart = made
+    return made.start
+}
+
+/** 0 = today, 1 = yesterday, 2 = within the last week, 3 = earlier (or unknown). */
+fun dayBucket(t: Long): Int {
+    if (t <= 0L) return 3
+    val today = startOfToday()
     val day = 24L * 60L * 60L * 1000L
     return when {
         t >= today -> 0

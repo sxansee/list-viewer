@@ -3,6 +3,50 @@
 The newest version is first. The section of a version is what the release page shows for it (the list of commits that
 GitHub generates comes below it).
 
+## 2.8.1 — 2026-12-14
+
+### Fixes in the Music tab
+- **⋮ → Refresh the list no longer brings the app down.** The report of the crash (*measure is called on a deactivated node*,
+  inside a list) shows that Compose failed while it measured a list whose rows were being switched off at that very moment.
+  A refresh used to empty the lists of albums and artists and fill them again; now a refresh that finds the same songs leaves
+  every list alone, and the lists are never emptied while it runs. The row of chips on top (*Songs*, *Albums*, …) was a list
+  inside the list; it is now a plain row that scrolls. A message (*List refreshed: 128 songs*) tells that the refresh ran,
+  also when nothing was new. The crash itself could not be reproduced where this was built, so the cause is not proven: this
+  takes away what was found around the place where it happened. If it comes back, the report of the crash will say so.
+- **A song has the same length in the lists and in the player.** An MP3 that was cut out of a longer one (for example in a
+  messenger) still promises the length of the whole in its header, so the library said 2:40 for a song that plays 2:20. After
+  a scan List now looks at the beginning of each MP3, works out how much sound the file really holds and shows that length in
+  the lists, on the pages of albums and artists and in the sums of lengths. A file is looked at once (what was found is kept
+  in a small private store, a line per file) and is never changed. An MP3 whose header is right, and any other format, keeps
+  the length that the library gave it.
+- **No folder name under a song.** The library of Android gives a song that has no album in its tags the name of its folder
+  as the album (*Download*, *Telegram Audio*, *Music*), and the lists showed it as if it was the album. An album that is
+  called like the folder of the file and has no track number now counts as no album, so the line under a song shows the artist
+  only. A song with a track number keeps its album, whatever it is called. (The search of the *Files* tab still names the
+  folder of List that a file lies in; it is there on purpose.)
+
+### Smoother, and more of its own look
+- **Moving between *Files* and *Music* fades**: the new tab comes in over the old one instead of replacing it at once, and the
+  screen of the look of the app slides in and out like a document does.
+- **A seek bar and a play button of List's own** in the player of the whole screen and on the audio screen of a file: a thick
+  track filled with the gradient of the theme, a round handle with a soft glow that swells while it is held (a tap on the bar
+  jumps to the place), and a round button that gives under the finger and springs back, with a glow of the theme's colour and
+  a play / pause sign that fades from one to the other. The thin line of the mini player glides from one reading to the next
+  and has the gradient too, and its play / pause sign fades.
+- **Less work for the lists.** Every kind of row now has a type of its own, so that a row is only ever reused for the same kind
+  of row; the menu of a song is prepared only for the song that is opened (it used to be prepared for every row); the
+  mini player draws its line without laying the bar out again; the start of today is no longer looked up again for every
+  file of the list.
+- A new app that was installed by hand runs slower for a while: Android compiles it in the background, usually while the phone
+  is idle and charging. That is the same for every build, and it is not something a new version can change.
+
+### Changes inside
+- `XingRepair.kt` now also tells how long a repaired stream is (`repairedLengthMs`); `SongLengthScan.kt` reads the beginning of
+  an MP3 through the file descriptor and asks for it; `LengthFixes` in `MusicStore.kt` keeps what was found; `MusicData.kt`
+  applies it and replaces the library only when the songs really differ (`sameSongs`); `isFolderAlbum` in `MusicLibrary.kt`
+  tells a folder from an album; `PlayerControls.kt` holds the seek bar and the play button.
+- 653 unit tests in all (26 new: the length of a cut MP3, the store of the findings, the rule for the folder-albums).
+
 ## 2.8.0 — 2026-12-12
 
 ### Your music, in a tab of its own

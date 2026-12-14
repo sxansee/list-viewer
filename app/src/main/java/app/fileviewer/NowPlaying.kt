@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
@@ -50,7 +49,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -255,8 +253,6 @@ private fun NowPlayingControls(hub: MusicHub, data: MusicData, ui: PlayerUi, p: 
 @Composable
 private fun TransportRow(hub: MusicHub) {
     val scheme = MaterialTheme.colorScheme
-    val playText = stringResource(R.string.audio_play)
-    val pauseText = stringResource(R.string.audio_pause)
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -272,21 +268,7 @@ private fun TransportRow(hub: MusicHub) {
         IconButton(onClick = { hub.previous() }, modifier = Modifier.size(52.dp)) {
             Ico(R.drawable.ic_skip_previous, stringResource(R.string.cd_prev_track), Modifier.size(32.dp))
         }
-        Box(
-            Modifier
-                .size(72.dp)
-                .clip(CircleShape)
-                .background(scheme.primary)
-                .clickable(role = Role.Button, onClickLabel = if (hub.showPlay) playText else pauseText) { hub.togglePlay() },
-            contentAlignment = Alignment.Center
-        ) {
-            Ico(
-                if (hub.showPlay) R.drawable.ic_play else R.drawable.ic_pause,
-                if (hub.showPlay) playText else pauseText,
-                Modifier.size(36.dp),
-                scheme.onPrimary
-            )
-        }
+        PlayPauseButton(hub.showPlay, { hub.togglePlay() })
         IconButton(onClick = { hub.next() }, enabled = hub.hasNext, modifier = Modifier.size(52.dp)) {
             Ico(R.drawable.ic_skip_next, stringResource(R.string.cd_next_track), Modifier.size(32.dp))
         }

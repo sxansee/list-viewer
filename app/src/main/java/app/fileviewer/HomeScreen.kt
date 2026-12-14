@@ -451,7 +451,8 @@ fun HomeScreen(
                 state = listState,
                 contentPadding = PaddingValues(bottom = 112.dp)
             ) {
-                item(key = "search") {
+                // Every kind of item has its own content type, so that a row is only ever reused for a row.
+                item(key = "search", contentType = "search") {
                     SearchField(
                         value = query,
                         hint = stringResource(if (current != null) R.string.search_hint_folder else R.string.search_hint),
@@ -463,12 +464,12 @@ fun HomeScreen(
                     )
                 }
                 if (current == null && q.isEmpty()) {
-                    item(key = "folders") {
+                    item(key = "folders", contentType = "folders") {
                         FolderStrip(folders, items, onOpen = { goTo(it) }, onNew = { askNewFolder = true })
                     }
                 }
                 if (cats.size > 1) {
-                    item(key = "chips") {
+                    item(key = "chips", contentType = "chips") {
                         FilterRow(cats, activeFilter) {
                             filter = it
                             sel = emptySet()
@@ -476,7 +477,7 @@ fun HomeScreen(
                     }
                 }
                 if (scoped == 0) {
-                    item(key = "empty") {
+                    item(key = "empty", contentType = "hint") {
                         if (current != null) {
                             Hint(R.string.folder_empty_title, R.string.folder_empty_body)
                         } else {
@@ -484,13 +485,13 @@ fun HomeScreen(
                         }
                     }
                 } else if (shown.isEmpty() && pool.isNotEmpty()) {
-                    item(key = "none") { Hint(R.string.no_results, R.string.no_results_hint) }
+                    item(key = "none", contentType = "hint") { Hint(R.string.no_results, R.string.no_results_hint) }
                 }
                 for (section in sections) {
                     if (section.title != null) {
-                        item(key = "header-" + section.key) { SectionHeader(section.title) }
+                        item(key = "header-" + section.key, contentType = "header") { SectionHeader(section.title) }
                     }
-                    items(section.rows, key = { it.item.uri }) { e ->
+                    items(section.rows, key = { it.item.uri }, contentType = { "row" }) { e ->
                         val item = e.item
                         val info = e.info
                         val uri = Uri.parse(item.uri)

@@ -4,11 +4,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -17,8 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -31,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,15 +45,28 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** What the menu of a song can do. [goToAlbum] and [goToArtist] are null when the song has no album, or no artist, to go to. */
-class SongActions(
-    val playNext: () -> Unit,
-    val addToQueue: () -> Unit,
-    val toggleHeart: () -> Unit,
-    val goToAlbum: (() -> Unit)?,
-    val goToArtist: (() -> Unit)?,
-    val share: () -> Unit
-)
+/**
+ * What the menu of a song can do. One of it serves a whole list (the rows are not given a handful of functions each): every call is told the
+ * song. A song is not sent to the page it is already on, and a song without an artist (or an album) has no page to go to.
+ */
+@Stable
+interface SongMenu {
+    fun playNext(song: Song)
+
+    fun addToQueue(song: Song)
+
+    fun toggleHeart(song: Song)
+
+    fun canGoToAlbum(song: Song): Boolean
+
+    fun goToAlbum(song: Song)
+
+    fun canGoToArtist(song: Song): Boolean
+
+    fun goToArtist(song: Song)
+
+    fun share(song: Song)
+}
 
 private fun sectionLabel(s: MusicSection): Int = when (s) {
     MusicSection.SONGS -> R.string.music_section_songs
@@ -64,15 +77,21 @@ private fun sectionLabel(s: MusicSection): Int = when (s) {
     MusicSection.HISTORY -> R.string.music_section_history
 }
 
-/** The parts of the music tab as a row of chips; the one that is open has a tick. */
+/**
+ * The parts of the music tab as a row of chips; the one that is open has a tick. It is a plain row that scrolls sideways (there are six chips):
+ * a lazy row inside a lazy list is one more layout that has to be taken apart and put together with every row of the list around it.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SectionChips(selected: MusicSection, onSelect: (MusicSection) -> Unit) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(MusicSection.entries) { s ->
+        for (s in MusicSection.entries) {
             FilterChip(
                 selected = selected == s,
                 onClick = { onSelect(s) },
@@ -223,7 +242,8 @@ fun FolderRow(title: String, detail: String, onClick: () -> Unit) {
 /**
  * A song in a list. A tap plays it (the screen decides what is queued with it), a long press or the button at the end opens the menu.
  * [number] is the number of the song on its album, shown in place of the cover on the page of an album; [current] marks the song that is
- * in the player, and [heart] a song that is a favourite.
+ * in the player, and [heart] a song that is a favourite. The menu is only put together while it is open: a list has many rows and most of them
+ * never open it.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -234,10 +254,10 @@ fun SongRow(
     current: Boolean,
     heart: Boolean,
     onClick: () -> Unit,
-    actions: SongActions
+    menu: SongMenu
 ) {
     val haptic = LocalHapticFeedback.current
-    var menu by remember { mutableStateOf(false) }
+    var open by remember { mutableStateOf(false) }
     val scheme = MaterialTheme.colorScheme
     Row(
         Modifier
@@ -249,7 +269,7 @@ fun SongRow(
                 onClick = onClick,
                 onLongClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    menu = true
+                    open = true
                 }
             )
             .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
@@ -299,65 +319,69 @@ fun SongRow(
             color = scheme.onSurfaceVariant
         )
         Box {
-            IconButton(onClick = { menu = true }) {
+            IconButton(onClick = { open = true }) {
                 Ico(R.drawable.ic_more_vert, stringResource(R.string.cd_more))
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.music_play_next)) },
-                    leadingIcon = { Ico(R.drawable.ic_skip_next) },
-                    onClick = {
-                        menu = false
-                        actions.playNext()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.music_add_queue)) },
-                    leadingIcon = { Ico(R.drawable.ic_queue) },
-                    onClick = {
-                        menu = false
-                        actions.addToQueue()
-                    }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(if (heart) R.string.music_favourite_remove else R.string.music_favourite_add)) },
-                    leadingIcon = { Ico(if (heart) R.drawable.ic_heart_filled else R.drawable.ic_heart) },
-                    onClick = {
-                        menu = false
-                        actions.toggleHeart()
-                    }
-                )
-                val toAlbum = actions.goToAlbum
-                if (toAlbum != null) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.music_go_album)) },
-                        leadingIcon = { Ico(R.drawable.ic_album) },
-                        onClick = {
-                            menu = false
-                            toAlbum()
-                        }
-                    )
-                }
-                val toArtist = actions.goToArtist
-                if (toArtist != null) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.music_go_artist)) },
-                        leadingIcon = { Ico(R.drawable.ic_artist) },
-                        onClick = {
-                            menu = false
-                            toArtist()
-                        }
-                    )
-                }
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.action_share)) },
-                    leadingIcon = { Ico(R.drawable.ic_share) },
-                    onClick = {
-                        menu = false
-                        actions.share()
-                    }
-                )
-            }
+            if (open) SongMenuPopup(song, heart, menu) { open = false }
         }
+    }
+}
+
+/** The menu of a song, as the list of its actions that open under the button of the row. */
+@Composable
+private fun SongMenuPopup(song: Song, heart: Boolean, menu: SongMenu, onDismiss: () -> Unit) {
+    DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.music_play_next)) },
+            leadingIcon = { Ico(R.drawable.ic_skip_next) },
+            onClick = {
+                onDismiss()
+                menu.playNext(song)
+            }
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.music_add_queue)) },
+            leadingIcon = { Ico(R.drawable.ic_queue) },
+            onClick = {
+                onDismiss()
+                menu.addToQueue(song)
+            }
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(if (heart) R.string.music_favourite_remove else R.string.music_favourite_add)) },
+            leadingIcon = { Ico(if (heart) R.drawable.ic_heart_filled else R.drawable.ic_heart) },
+            onClick = {
+                onDismiss()
+                menu.toggleHeart(song)
+            }
+        )
+        if (menu.canGoToAlbum(song)) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.music_go_album)) },
+                leadingIcon = { Ico(R.drawable.ic_album) },
+                onClick = {
+                    onDismiss()
+                    menu.goToAlbum(song)
+                }
+            )
+        }
+        if (menu.canGoToArtist(song)) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.music_go_artist)) },
+                leadingIcon = { Ico(R.drawable.ic_artist) },
+                onClick = {
+                    onDismiss()
+                    menu.goToArtist(song)
+                }
+            )
+        }
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.action_share)) },
+            leadingIcon = { Ico(R.drawable.ic_share) },
+            onClick = {
+                onDismiss()
+                menu.share(song)
+            }
+        )
     }
 }

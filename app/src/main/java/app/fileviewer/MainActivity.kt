@@ -165,6 +165,9 @@ class HostActivity : ComponentActivity() {
     }
 }
 
+/** What the screen shows: a file, the screen of the look of the app, or one of the two tabs. Whenever it changes, a transition runs (see [App]). */
+private data class Place(val uri: Uri?, val appearance: Boolean, val tab: AppTab)
+
 /**
  * The screens of the app: the viewer, and the two tabs of the home screen (the list of files and the music), with a short slide-and-fade between them
  * and the viewer; the list leads to the screen of the look of the app. The music tab has a mini player at its foot that opens the player of the
@@ -212,25 +215,33 @@ fun App(settings: Settings, uri: Uri?, queue: List<String>, onOpen: (Uri, List<S
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         AnimatedContent(
-            targetState = uri,
+            targetState = Place(uri, appearance, settings.tab),
             transitionSpec = {
-                if (initialState != null && targetState != null) {
+                val from = initialState
+                val to = targetState
+                if (from.uri != null && to.uri != null) {
                     // From one file straight to the next: a quick cross-fade, so that two documents are not busy sliding at once.
                     fadeIn(tween(160)) togetherWith fadeOut(tween(120))
-                } else if (targetState != null) {
+                } else if (to.uri != null || (to.appearance && !from.appearance)) {
                     (fadeIn(tween(240)) + slideInHorizontally(tween(280)) { it / 8 }) togetherWith fadeOut(tween(140))
-                } else {
+                } else if (from.uri != null || (from.appearance && !to.appearance)) {
                     fadeIn(tween(240)) togetherWith (fadeOut(tween(160)) + slideOutHorizontally(tween(260)) { it / 8 })
+                } else {
+                    // From one tab to the other: the new one fades in over the old one, which stays whole (the exit waits as long as the entrance
+                    // lasts and is over in a moment) until it is covered. Both have the same bar at the foot, so the old one must not fade out
+                    // under it (two half-clear bars on top of each other would flicker).
+                    fadeIn(tween(200)) togetherWith fadeOut(tween(1, delayMillis = 200))
                 }
             },
             label = "screen"
-        ) { u ->
+        ) { place ->
+            val u = place.uri
             if (u != null) {
                 // The viewer can rename a file, move it to a folder or note where reading stopped, so the list is reloaded on the way back.
                 Viewer(u, queue, onNavigate, { refresh(); onClose() }, store, settings)
-            } else if (appearance) {
+            } else if (place.appearance) {
                 AppearanceScreen(settings) { appearance = false }
-            } else if (settings.tab == AppTab.MUSIC) {
+            } else if (place.tab == AppTab.MUSIC) {
                 MusicScreen(settings, music, hub, chrome)
             } else {
                 HomeScreen(
