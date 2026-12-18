@@ -383,7 +383,7 @@ fun NowPlayingScreen(hub: MusicHub, data: MusicData, settings: Settings, onClose
 
 /** The songs of the library that are in the queue, in the order they play in; what the player holds that the library does not know is left out. */
 private fun queueSongs(hub: MusicHub, data: MusicData, p: Player): List<Song> =
-    hub.playOrder().mapNotNull { pos ->
+    hub.playOrder().asList().mapNotNull { pos ->
         if (pos < p.mediaItemCount) data.library.songByUri(p.getMediaItemAt(pos).mediaId) else null
     }
 
