@@ -23,9 +23,21 @@ class MusicModesTest {
         // Not saved yet, written by another version, or written in another case.
         assertEquals(MusicSection.SONGS, enumNamed(null, MusicSection.SONGS))
         assertEquals(MusicSection.SONGS, enumNamed("", MusicSection.SONGS))
-        assertEquals(MusicSection.SONGS, enumNamed("PLAYLISTS", MusicSection.SONGS))
+        assertEquals(MusicSection.SONGS, enumNamed("MIXES", MusicSection.SONGS))
         assertEquals(MusicSection.SONGS, enumNamed("artists", MusicSection.SONGS))
         assertEquals(AppTab.FILES, enumNamed("RADIO", AppTab.FILES))
+    }
+
+    @Test
+    fun thePlaylistsAreAPartOfTheMusicTabBetweenTheArtistsAndTheFolders() {
+        assertEquals(MusicSection.PLAYLISTS, enumNamed("PLAYLISTS", MusicSection.SONGS))
+        val order = MusicSection.entries.toList()
+        assertEquals(order.indexOf(MusicSection.ARTISTS) + 1, order.indexOf(MusicSection.PLAYLISTS))
+        assertEquals(order.indexOf(MusicSection.PLAYLISTS) + 1, order.indexOf(MusicSection.FOLDERS))
+        // The part that was open when an older version saved it is still there under its name.
+        for (name in listOf("SONGS", "ALBUMS", "ARTISTS", "FOLDERS", "FAVOURITES", "HISTORY")) {
+            assertEquals(name, enumNamed(name, MusicSection.PLAYLISTS).name)
+        }
     }
 
     @Test

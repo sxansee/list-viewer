@@ -9,7 +9,7 @@ package app.fileviewer
 enum class AppTab { FILES, MUSIC }
 
 /** The parts of the music tab. */
-enum class MusicSection { SONGS, ALBUMS, ARTISTS, FOLDERS, FAVOURITES, HISTORY }
+enum class MusicSection { SONGS, ALBUMS, ARTISTS, PLAYLISTS, FOLDERS, FAVOURITES, HISTORY }
 
 /** What the player does when a song ends. The player has numbers of its own for these; [MusicHub] translates. */
 enum class Repeat {

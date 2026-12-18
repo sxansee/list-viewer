@@ -29,6 +29,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -57,6 +58,18 @@ interface SongMenu {
 
     fun toggleHeart(song: Song)
 
+    fun addToPlaylist(song: Song)
+
+    /** True on the page of a playlist, where a song can be taken out of the list and moved in it. */
+    fun onPlaylistPage(): Boolean
+
+    fun removeFromPlaylist(song: Song)
+
+    /** Whether the song has a song to pass on the page of a playlist: [step] is -1 for the one above it and 1 for the one below it. */
+    fun canMoveInPlaylist(song: Song, step: Int): Boolean
+
+    fun moveInPlaylist(song: Song, step: Int)
+
     fun canGoToAlbum(song: Song): Boolean
 
     fun goToAlbum(song: Song)
@@ -72,13 +85,14 @@ private fun sectionLabel(s: MusicSection): Int = when (s) {
     MusicSection.SONGS -> R.string.music_section_songs
     MusicSection.ALBUMS -> R.string.music_section_albums
     MusicSection.ARTISTS -> R.string.music_section_artists
+    MusicSection.PLAYLISTS -> R.string.music_section_playlists
     MusicSection.FOLDERS -> R.string.music_section_folders
     MusicSection.FAVOURITES -> R.string.music_section_favourites
     MusicSection.HISTORY -> R.string.music_section_history
 }
 
 /**
- * The parts of the music tab as a row of chips; the one that is open has a tick. It is a plain row that scrolls sideways (there are six chips):
+ * The parts of the music tab as a row of chips; the one that is open has a tick. It is a plain row that scrolls sideways (there are seven chips):
  * a lazy row inside a lazy list is one more layout that has to be taken apart and put together with every row of the list around it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -239,6 +253,71 @@ fun FolderRow(title: String, detail: String, onClick: () -> Unit) {
     }
 }
 
+/** A playlist in a list of them. The button at the end opens a menu to rename it or delete it. */
+@Composable
+fun PlaylistRow(title: String, detail: String, onClick: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    RowCard(onClick) {
+        Box(
+            Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Ico(R.drawable.ic_playlist, null, Modifier.size(26.dp), MaterialTheme.colorScheme.onPrimaryContainer)
+        }
+        Spacer(Modifier.width(14.dp))
+        TitleLines(title, detail)
+        Box {
+            IconButton(onClick = { open = true }) {
+                Ico(R.drawable.ic_more_vert, stringResource(R.string.cd_more))
+            }
+            if (open) {
+                DropdownMenu(expanded = true, onDismissRequest = { open = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_rename)) },
+                        leadingIcon = { Ico(R.drawable.ic_edit) },
+                        onClick = {
+                            open = false
+                            onRename()
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.delete)) },
+                        leadingIcon = { Ico(R.drawable.ic_trash) },
+                        onClick = {
+                            open = false
+                            onDelete()
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The first row of the list of playlists: the one that makes a new playlist. */
+@Composable
+fun NewPlaylistRow(onClick: () -> Unit) {
+    RowCard(onClick) {
+        Box(
+            Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Ico(R.drawable.ic_add, null, Modifier.size(26.dp), MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+        Spacer(Modifier.width(14.dp))
+        Text(stringResource(R.string.playlist_new), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** What stands at the end of a playlist that has songs the device does not have: how many, and the button that takes them out of the list. */
+@Composable
+fun PlaylistMissing(text: String, onRemove: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp)) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        TextButton(onClick = onRemove) { Text(stringResource(R.string.playlist_missing_remove)) }
+    }
+}
+
 /**
  * A song in a list. A tap plays it (the screen decides what is queued with it), a long press or the button at the end opens the menu.
  * [number] is the number of the song on its album, shown in place of the cover on the page of an album; [current] marks the song that is
@@ -355,6 +434,44 @@ private fun SongMenuPopup(song: Song, heart: Boolean, menu: SongMenu, onDismiss:
                 menu.toggleHeart(song)
             }
         )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.playlist_add)) },
+            leadingIcon = { Ico(R.drawable.ic_playlist_add) },
+            onClick = {
+                onDismiss()
+                menu.addToPlaylist(song)
+            }
+        )
+        if (menu.onPlaylistPage()) {
+            if (menu.canMoveInPlaylist(song, -1)) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.playlist_move_up)) },
+                    leadingIcon = { Ico(R.drawable.ic_chevron_up) },
+                    onClick = {
+                        onDismiss()
+                        menu.moveInPlaylist(song, -1)
+                    }
+                )
+            }
+            if (menu.canMoveInPlaylist(song, 1)) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.playlist_move_down)) },
+                    leadingIcon = { Ico(R.drawable.ic_chevron_down) },
+                    onClick = {
+                        onDismiss()
+                        menu.moveInPlaylist(song, 1)
+                    }
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.playlist_remove_song)) },
+                leadingIcon = { Ico(R.drawable.ic_trash) },
+                onClick = {
+                    onDismiss()
+                    menu.removeFromPlaylist(song)
+                }
+            )
+        }
         if (menu.canGoToAlbum(song)) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.music_go_album)) },

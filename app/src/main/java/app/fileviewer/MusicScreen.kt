@@ -69,8 +69,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-// The music tab: the library of the device in six parts (songs, albums, artists, folders, favourites, history), a search over all of it, and
-// the pages of one album, one artist or one folder. The music is read from the media store (see MusicScanner.kt) once the person allows it.
+// The music tab: the library of the device in seven parts (songs, albums, artists, playlists, folders, favourites, history), a search over all of it,
+// and the pages of one album, one artist, one folder or one playlist. The music is read from the media store (see MusicScanner.kt) once the person
+// allows it.
 
 /** The library is read again when the tab comes back after at least this long. */
 private const val RESCAN_AFTER_MS = 20_000L
@@ -79,6 +80,7 @@ private const val RESCAN_AFTER_MS = 20_000L
 private const val ALBUM = "album:"
 private const val ARTIST = "artist:"
 private const val FOLDER = "folder:"
+private const val PLAYLIST = "playlist:"
 
 /** What a search found for the text it was made with, so that the screen can tell "nothing found" from "not looked yet". */
 private class Found(val query: String, val results: SearchResults)
@@ -87,7 +89,15 @@ private class Found(val query: String, val results: SearchResults)
  * What the rows of the lists need to do their work: play, put a heart, share, open a page. Made once for the screen, and it is the menu of every song
  * of it (see [SongMenu]). The texts are read from the resources when a row asks, so they follow the language of the system.
  */
-private class MusicUi(val ctx: Context, val hub: MusicHub, val data: MusicData, private val push: (String) -> Unit) : SongMenu {
+private class MusicUi(
+    val ctx: Context,
+    val hub: MusicHub,
+    val data: MusicData,
+    private val push: (String) -> Unit,
+    private val askList: (List<Song>) -> Unit,
+    val askRename: (String) -> Unit,
+    val askDelete: (String) -> Unit
+) : SongMenu {
     private val res: Resources get() = ctx.resources
 
     /** The page that is on the screen (null for the lists of the tab): a song is not sent to the page it is already on. Set by the screen. */
@@ -102,6 +112,8 @@ private class MusicUi(val ctx: Context, val hub: MusicHub, val data: MusicData, 
     fun openArtist(key: String) = push(ARTIST + key)
 
     fun openFolder(key: String) = push(FOLDER + key)
+
+    fun openPlaylist(id: String) = push(PLAYLIST + id)
 
     fun songs(n: Int): String = res.getQuantityString(R.plurals.music_songs, n, n)
 
@@ -126,6 +138,19 @@ private class MusicUi(val ctx: Context, val hub: MusicHub, val data: MusicData, 
     fun albumHead(album: Album): String = albumDetail(album, unknownArtist, various)
 
     fun artistLine(artist: Artist): String = albums(artist.albums.size) + "  ·  " + songs(artist.songs.size)
+
+    /** The line under a playlist: how many of its songs the device has, and how long they are. */
+    fun playlistLine(list: UserPlaylist): String {
+        val found = songsOfPlaylist(list, data.library)
+        if (found.isEmpty()) return songs(0)
+        return songs(found.size) + "  ·  " + formatClock(found.sumOf { it.durationMs })
+    }
+
+    /** What is said under the songs of a playlist when [n] of them are not on the device. */
+    fun missing(n: Int): String = res.getQuantityString(R.plurals.playlist_missing, n, n)
+
+    /** The playlist that is on the screen, if the page is one. */
+    private fun playlistOnPage(): UserPlaylist? = page?.takeIf { it.startsWith(PLAYLIST) }?.let { data.playlist(it.substring(PLAYLIST.length)) }
 
     /** The name of a storage: the memory of the device, or a card. */
     private fun storage(volume: String): String =
@@ -152,6 +177,26 @@ private class MusicUi(val ctx: Context, val hub: MusicHub, val data: MusicData, 
     override fun addToQueue(song: Song) = queued(R.string.music_added_queue) { hub.addToQueue(song) }
 
     override fun toggleHeart(song: Song) = data.toggleHeart(song)
+
+    override fun addToPlaylist(song: Song) = askList(listOf(song))
+
+    override fun onPlaylistPage(): Boolean = playlistOnPage() != null
+
+    override fun removeFromPlaylist(song: Song) {
+        val list = playlistOnPage() ?: return
+        data.removeFromPlaylist(list.id, listOf(song.key))
+    }
+
+    override fun canMoveInPlaylist(song: Song, step: Int): Boolean {
+        val list = playlistOnPage() ?: return false
+        return neighbourIndex(list, data.library, song.key, step) != null
+    }
+
+    override fun moveInPlaylist(song: Song, step: Int) {
+        val list = playlistOnPage() ?: return
+        val to = neighbourIndex(list, data.library, song.key, step) ?: return
+        data.moveInPlaylist(list.id, list.keys.indexOf(song.key), to)
+    }
 
     override fun canGoToAlbum(song: Song): Boolean =
         song.album != null && page != ALBUM + song.albumKey && data.library.album(song.albumKey) != null
@@ -277,6 +322,8 @@ private const val KIND_SONG = "song"
 private const val KIND_ALBUM = "album"
 private const val KIND_ARTIST = "artist"
 private const val KIND_FOLDER = "folder"
+private const val KIND_PLAYLIST = "playlist"
+private const val KIND_NEW = "new"
 private const val KIND_HEAD = "head"
 private const val KIND_NOTICE = "notice"
 
@@ -351,6 +398,21 @@ private fun LazyListScope.folderRows(folders: List<MusicFolder>, ui: MusicUi, pr
     }
 }
 
+private fun LazyListScope.playlistRows(lists: List<UserPlaylist>, ui: MusicUi, prefix: String) {
+    items(lists.size, key = { prefix + lists[it].id }, contentType = { KIND_PLAYLIST }) { i ->
+        val list = lists[i]
+        // The line is worked out from the library when the row comes in, not on every pass of the list.
+        val line = remember(list, ui.data.library) { ui.playlistLine(list) }
+        PlaylistRow(
+            title = list.name,
+            detail = line,
+            onClick = { ui.openPlaylist(list.id) },
+            onRename = { ui.askRename(list.id) },
+            onDelete = { ui.askDelete(list.id) }
+        )
+    }
+}
+
 /** The songs played lately under the headings of the days, the latest first. */
 private fun LazyListScope.historyRows(played: List<Pair<Song, Long>>, ui: MusicUi) {
     val songs = played.map { it.first }
@@ -365,8 +427,8 @@ private fun LazyListScope.historyRows(played: List<Pair<Song, Long>>, ui: MusicU
     }
 }
 
-/** What a search found: the artists, the albums, the songs and the folders, each under its heading. */
-private fun LazyListScope.searchRows(found: SearchResults, ui: MusicUi) {
+/** What a search found: the artists, the albums, the playlists, the songs and the folders, each under its heading. */
+private fun LazyListScope.searchRows(found: SearchResults, lists: List<UserPlaylist>, ui: MusicUi) {
     if (found.artists.isNotEmpty()) {
         item(key = "found-artists", contentType = KIND_HEADER) { SectionHeader(R.string.music_section_artists) }
         artistRows(found.artists, 0, found.artists.size, ui, "found-artist-")
@@ -374,6 +436,10 @@ private fun LazyListScope.searchRows(found: SearchResults, ui: MusicUi) {
     if (found.albums.isNotEmpty()) {
         item(key = "found-albums", contentType = KIND_HEADER) { SectionHeader(R.string.music_section_albums) }
         albumRows(found.albums, 0, found.albums.size, ui, "found-album-")
+    }
+    if (lists.isNotEmpty()) {
+        item(key = "found-playlists", contentType = KIND_HEADER) { SectionHeader(R.string.music_section_playlists) }
+        playlistRows(lists, ui, "found-playlist-")
     }
     if (found.songs.isNotEmpty()) {
         item(key = "found-songs", contentType = KIND_HEADER) { SectionHeader(R.string.music_section_songs) }
@@ -428,6 +494,38 @@ private fun LazyListScope.folderPage(folder: MusicFolder, ui: MusicUi) {
     songRows(folder.songs, 0, folder.songs.size, ui) { ui.songLine(it) }
 }
 
+/** The page of a playlist: [songs] are those of its songs that the device has, in the order of the list, and [missing] is how many it has not. */
+private fun LazyListScope.playlistPage(list: UserPlaylist, songs: List<Song>, missing: Int, ui: MusicUi) {
+    item(key = "head", contentType = KIND_HEAD) {
+        PageSummary(
+            cover = songs.firstOrNull(),
+            withCover = true,
+            lines = if (songs.isEmpty()) {
+                listOf(ui.songs(0))
+            } else {
+                listOf(ui.songs(songs.size) + "  ·  " + formatClock(songs.sumOf { it.durationMs }))
+            }
+        )
+    }
+    if (songs.isNotEmpty()) {
+        item(key = "play", contentType = KIND_PLAY) { PlayShuffleBar({ ui.hub.playInOrder(songs) }, { ui.hub.playShuffled(songs) }) }
+        songRows(songs, 0, songs.size, ui) { ui.songLine(it) }
+    } else if (missing == 0) {
+        item(key = "empty", contentType = KIND_NOTICE) {
+            MusicNotice(
+                R.drawable.ic_playlist,
+                stringResource(R.string.playlist_empty_title),
+                stringResource(R.string.playlist_empty_body)
+            )
+        }
+    }
+    if (missing > 0) {
+        item(key = "missing", contentType = KIND_NOTICE) {
+            PlaylistMissing(ui.missing(missing)) { ui.data.removeFromPlaylist(list.id, missingKeys(list, ui.data.library)) }
+        }
+    }
+}
+
 // ---- the screen
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -449,6 +547,12 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
     var menu by remember { mutableStateOf(false) }
     var askMin by remember { mutableStateOf(false) }
     var askClear by remember { mutableStateOf(false) }
+    // The songs that are being put into a playlist (the dialogs are in PlaylistUi.kt), the dialogs of a new, a renamed and a deleted playlist, and the menu of a page.
+    var pickFor by remember { mutableStateOf<List<Song>?>(null) }
+    var askNew by remember { mutableStateOf(false) }
+    var renameId by remember { mutableStateOf<String?>(null) }
+    var deleteId by remember { mutableStateOf<String?>(null) }
+    var pageMenu by remember { mutableStateOf(false) }
 
     // ---- the permission to read the audio files
     val permission = remember { audioPermission() }
@@ -506,8 +610,18 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
     }
     val liked = remember(data.hearts, lib) { data.favouriteSongs() }
     val played = remember(data.played, lib) { data.playedSongs() }
+    val lists = data.playlists
+    val foundLists = remember(lists, q) { if (q.isEmpty()) emptyList() else searchPlaylists(lists, q) }
 
-    val ui = remember(ctx, hub, data) { MusicUi(ctx, hub, data) { key -> stack = stack + key } }
+    val ui = remember(ctx, hub, data) {
+        MusicUi(
+            ctx, hub, data,
+            push = { key -> stack = stack + key },
+            askList = { songs -> pickFor = songs },
+            askRename = { id -> renameId = id },
+            askDelete = { id -> deleteId = id }
+        )
+    }
     val page = stack.lastOrNull()
     SideEffect { ui.page = page }
     // "Refresh the list" says when it is done, also when there was nothing new (the lists then stay as they are, and nothing else would show that it ran).
@@ -521,9 +635,12 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
     val album = page?.takeIf { it.startsWith(ALBUM) }?.let { lib.album(it.substring(ALBUM.length)) }
     val artist = page?.takeIf { it.startsWith(ARTIST) }?.let { lib.artist(it.substring(ARTIST.length)) }
     val folder = page?.takeIf { it.startsWith(FOLDER) }?.let { lib.folder(it.substring(FOLDER.length)) }
-    val onPage = album != null || artist != null || folder != null
-    // A page that is not in the library (after a new look at the device, a file that was deleted) is closed.
-    LaunchedEffect(stack, lib, data.loaded) {
+    val playlist = page?.takeIf { it.startsWith(PLAYLIST) }?.let { data.playlist(it.substring(PLAYLIST.length)) }
+    // The songs of the playlist that the device has; the rest of its songs are counted as missing.
+    val playlistSongs = remember(playlist, lib) { if (playlist == null) emptyList() else songsOfPlaylist(playlist, lib) }
+    val onPage = album != null || artist != null || folder != null || playlist != null
+    // A page that is not in the library (after a new look at the device, a file that was deleted) is closed, and so is the page of a playlist that was deleted.
+    LaunchedEffect(stack, lib, data.loaded, onPage) {
         if (stack.isNotEmpty() && data.loaded && !onPage) stack = stack.dropLast(1)
     }
     BackHandler(enabled = stack.isNotEmpty()) { stack = stack.dropLast(1) }
@@ -535,6 +652,7 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
         album != null -> album.title ?: ui.unknownAlbum
         artist != null -> artist.name ?: ui.unknownArtist
         folder != null -> ui.folderName(folder)
+        playlist != null -> playlist.name
         else -> stringResource(R.string.music_title)
     }
 
@@ -560,6 +678,46 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
             dismissButton = { TextButton(onClick = { askClear = false }) { Text(stringResource(R.string.cancel)) } }
         )
     }
+    PlaylistPicker(pickFor, data) { pickFor = null }
+    if (askNew) {
+        PlaylistNameDialog(
+            title = R.string.playlist_new,
+            initial = "",
+            confirm = R.string.create,
+            onSave = { name ->
+                askNew = false
+                val made = data.createPlaylist(name, emptyList())
+                val message = if (made != null) ctx.getString(R.string.playlist_created, made.name) else ctx.getString(R.string.playlist_limit)
+                Toast.makeText(ctx, message, Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { askNew = false }
+        )
+    }
+    val renaming = renameId?.let { data.playlist(it) }
+    if (renaming != null) {
+        PlaylistNameDialog(
+            title = R.string.playlist_rename_title,
+            initial = renaming.name,
+            confirm = R.string.save,
+            onSave = { name ->
+                renameId = null
+                data.renamePlaylist(renaming.id, name)
+            },
+            onDismiss = { renameId = null }
+        )
+    }
+    val deleting = deleteId?.let { data.playlist(it) }
+    if (deleting != null) {
+        AlertDialog(
+            onDismissRequest = { deleteId = null },
+            title = { Text(stringResource(R.string.playlist_delete_title)) },
+            text = { Text(stringResource(R.string.playlist_delete_body, deleting.name)) },
+            confirmButton = {
+                TextButton(onClick = { deleteId = null; data.deletePlaylist(deleting.id) }) { Text(stringResource(R.string.delete)) }
+            },
+            dismissButton = { TextButton(onClick = { deleteId = null }) { Text(stringResource(R.string.cancel)) } }
+        )
+    }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection).washBackground(),
@@ -578,7 +736,35 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
                     }
                 },
                 actions = {
-                    if (!onPage && granted) {
+                    if (onPage) {
+                        // A page of songs can be put into a playlist whole; a playlist can be renamed and deleted.
+                        val wholePage = album?.songs ?: artist?.songs ?: folder?.songs ?: emptyList()
+                        Box {
+                            IconButton(onClick = { pageMenu = true }) {
+                                Ico(R.drawable.ic_more_vert, stringResource(R.string.cd_more))
+                            }
+                            DropdownMenu(expanded = pageMenu, onDismissRequest = { pageMenu = false }) {
+                                if (playlist != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_rename)) },
+                                        leadingIcon = { Ico(R.drawable.ic_edit) },
+                                        onClick = { pageMenu = false; renameId = playlist.id }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.delete)) },
+                                        leadingIcon = { Ico(R.drawable.ic_trash) },
+                                        onClick = { pageMenu = false; deleteId = playlist.id }
+                                    )
+                                } else if (wholePage.isNotEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.playlist_add)) },
+                                        leadingIcon = { Ico(R.drawable.ic_playlist_add) },
+                                        onClick = { pageMenu = false; pickFor = wholePage }
+                                    )
+                                }
+                            }
+                        }
+                    } else if (granted) {
                         if (section == MusicSection.SONGS && q.isEmpty() && !lib.isEmpty) {
                             SongSortButton(sort) { settings.updateMusicSort(it) }
                         }
@@ -679,6 +865,7 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
                     album != null -> albumPage(album, ui)
                     artist != null -> artistPage(artist, ui)
                     folder != null -> folderPage(folder, ui)
+                    playlist != null -> playlistPage(playlist, playlistSongs, playlist.size - playlistSongs.size, ui)
                     else -> Unit
                 }
             }
@@ -697,10 +884,10 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
                     )
                 }
                 if (q.isNotEmpty()) {
-                    if (found.query == q && found.results.isEmpty) {
+                    if (found.query == q && found.results.isEmpty && foundLists.isEmpty()) {
                         item(key = "found-none", contentType = KIND_NOTICE) { Hint(R.string.no_results, R.string.music_no_results_hint) }
                     } else {
-                        searchRows(found.results, ui)
+                        searchRows(found.results, foundLists, ui)
                     }
                 } else {
                     item(key = "chips", contentType = KIND_CHIPS) { SectionChips(section) { settings.updateMusicSection(it) } }
@@ -723,6 +910,21 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
                         MusicSection.ARTISTS -> {
                             val r = runs
                             if (r != null) artistList(r.first.artists, r.second.artists, ui)
+                        }
+
+                        MusicSection.PLAYLISTS -> {
+                            item(key = "playlist-new", contentType = KIND_NEW) { NewPlaylistRow { askNew = true } }
+                            if (lists.isEmpty()) {
+                                item(key = "playlists-empty", contentType = KIND_NOTICE) {
+                                    MusicNotice(
+                                        R.drawable.ic_playlist,
+                                        stringResource(R.string.playlists_empty_title),
+                                        stringResource(R.string.playlists_empty_body)
+                                    )
+                                }
+                            } else {
+                                playlistRows(lists, ui, "playlist-")
+                            }
                         }
 
                         MusicSection.FOLDERS -> folderRows(lib.folders, ui, "folder-")

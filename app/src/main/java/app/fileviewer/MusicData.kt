@@ -28,6 +28,7 @@ class MusicData private constructor(private val app: Context) {
     private val store = musicStore(app)
     private val favourites = Favourites(store)
     private val history = History(store)
+    private val lists = Playlists(store)
 
     /** What was found about the true length of the MP3 files (see [LengthFixes]); it has a preferences file of its own, read when it is first needed. */
     private val fixes by lazy { LengthFixes(PrefsStore(app.getSharedPreferences("lengths", Context.MODE_PRIVATE))) }
@@ -51,6 +52,10 @@ class MusicData private constructor(private val app: Context) {
 
     /** The songs played lately, the latest first. */
     var played by mutableStateOf(history.entries())
+        private set
+
+    /** The lists of songs that the person made, in the order of their names. They hold the keys of songs (see [songKey]); the library tells which of them are there. */
+    var playlists by mutableStateOf(lists.all())
         private set
 
     /** Everything that the media store gave at the last scan, before the short audio was left out. */
@@ -170,6 +175,47 @@ class MusicData private constructor(private val app: Context) {
     fun playedSongs(): List<Pair<Song, Long>> {
         val lib = library
         return played.mapNotNull { e -> lib.songByKey(e.key)?.let { Pair(it, e.time) } }
+    }
+
+    // ---- the lists of songs
+
+    private fun listsChanged() {
+        playlists = lists.all()
+    }
+
+    fun playlist(id: String): UserPlaylist? = playlists.firstOrNull { it.id == id }
+
+    /** The ids of the lists that have [song]. */
+    fun playlistsWith(song: Song): Set<String> = lists.containing(song.key).toSet()
+
+    /** Makes a list called [name] with [songs] in it; null when it cannot be made (no name, or too many lists). */
+    fun createPlaylist(name: String, songs: List<Song>): UserPlaylist? {
+        val made = lists.create(name, songs.map { it.key })
+        if (made != null) listsChanged()
+        return made
+    }
+
+    fun renamePlaylist(id: String, name: String) {
+        if (lists.rename(id, name)) listsChanged()
+    }
+
+    fun deletePlaylist(id: String) {
+        if (lists.delete(id)) listsChanged()
+    }
+
+    /** Puts [songs] at the end of the list; returns how many of them were new to it. */
+    fun addToPlaylist(id: String, songs: List<Song>): Int {
+        val added = lists.add(id, songs.map { it.key })
+        if (added > 0) listsChanged()
+        return added
+    }
+
+    fun removeFromPlaylist(id: String, keys: Collection<String>) {
+        if (lists.removeAll(id, keys) > 0) listsChanged()
+    }
+
+    fun moveInPlaylist(id: String, from: Int, to: Int) {
+        if (lists.move(id, from, to)) listsChanged()
     }
 
     companion object {

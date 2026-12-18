@@ -3,6 +3,65 @@
 The newest version is first. The section of a version is what the release page shows for it (the list of commits that
 GitHub generates comes below it).
 
+## 2.9.0 — 2026-12-17
+
+### Music II: playlists, the words of a song, a sleep timer and an equalizer
+
+- **Playlists.** A new part of the Music tab, *Playlists*, sits between *Artists* and *Folders*. The first row makes a new
+  playlist; every playlist shows how many of its songs the phone has and how long they play, and has a menu to rename it or
+  delete it. **⋮** on a song (and **⋮** on the page of an album, an artist or a folder, for all of its songs) puts it into a
+  playlist or into a new one; the list of playlists shows a tick where the song is already. The page of a playlist has *Play*
+  and *Shuffle*, and its songs have *Move up*, *Move down* and *Remove from the playlist* in their menu. The search finds
+  playlists by name too. A playlist is kept under the places of the song files, like the hearts: a song that is not on the
+  phone any more is not played or shown, the page says how many such songs there are and has a button that takes them out
+  of the list. A playlist holds up to 3,000 songs, and there can be 100 playlists.
+- **A player of the whole screen with two pages.** Swipe the pane under the bar: the **cover**, and the **words of the song**.
+  The page that was open is remembered. Under the seek bar and the controls there is a row of buttons: the heart, *Add to a
+  playlist*, the words, the sleep timer, the equalizer and the queue; a button is coloured while what it stands for is on.
+  The line above the name shows the place in the queue (*3 / 12*) and, while a timer runs, the time that is left. The queue and
+  the sound open as panels of their own and **Back** returns to the player. **⋮ → Save the queue as a playlist…** keeps the
+  order the queue plays in.
+- **The words of a song.** They are looked for in this order: what you gave List for that song (a `.lrc` or `.txt` file, or a
+  text that you paste), a lyrics file with the name of the song that lies next to it (in a folder that you open for List once:
+  **⋮ → Folder with .lrc files…**; Android lets an app read the files beside the music only from a folder it was given),
+  and the lyrics in the tags of the file (of the last two, words with times win over words without). Words with times
+  (`.lrc`, also with several times in a line and with the tags `[offset:]` / `[ti:]`) are followed line by line: the sung line
+  is brighter and bold and is kept a third of the way down the pane, a tap on a line jumps to it, and a hand on the list
+  stops it from moving until the next line comes. Words without times are just shown. Files in UTF-8, UTF-16 and the old
+  Russian code page are read. The words are looked for only while their page is open, once for each song, and what you gave
+  List can be taken away again from the same menu.
+- **A sleep timer.** The moon on the player opens a choice of 10, 15, 30, 45, 60 or 90 minutes, or *At the end of this song*.
+  While it runs the line above the name shows the time that is left; the dialog can add ten minutes or turn it off. The last
+  twelve seconds are a fade: the volume goes down and the music is paused, and the volume is put back at once, so that the next
+  play starts at the normal level. *At the end of this song* lets the song finish and then stops the player (it does not move to the
+  next song). The timer belongs to the player of the background service, so it goes on with the screen off, and it ends
+  with that player.
+- **An equalizer.** The button with the sliders opens the sound: a switch for all effects, 13 presets (*Flat*, *More bass*, *Less
+  bass*, *More treble*, *Vocal*, *Rock*, *Pop*, *Jazz*, *Classical*, *Dance*, *Hip-hop*, *Acoustic*, *Loudness*), five bands
+  (60 Hz to 14 kHz, ±10 dB; the five are laid on the bands that the phone has), and the strength of the bass and of the
+  surround effect when the phone supports them. A slider that you move makes your own levels (*Custom*, kept so that you can
+  come back to it after trying a preset) and switches the effects on; *Reset* puts everything flat. These are the effects of
+  the system, laid on the audio session of the player, so they work for everything the service plays. A phone that has none of
+  them says so on the page instead of showing sliders that do nothing.
+
+### Changes inside
+- Plain Kotlin with tests: `Playlists.kt` (names, uniqueness, order, what is missing, the text form of the store),
+  `Lyrics.kt` (the `.lrc` reader, the choice of the lyrics file next to a song, the choice between sources), `SleepLogic.kt`
+  (the clock of the timer, the fade) and `SoundLogic.kt` (presets, laying five bands on the bands of the phone, the stored
+  settings). Android parts: `PlaylistUi.kt`, `PlayerLyrics.kt`, `PlayerSleep.kt`, `PlayerSound.kt`, `SleepTimer.kt`,
+  `SoundFx.kt`, `LyricsFiles.kt`; `NowPlaying.kt` is rewritten around a pager, and `PlaybackService.kt` hands its player to the
+  timer and to the effects when it is made.
+- `MusicSection` has a new value, `PLAYLISTS`; a name that is stored for a section still reads the old way (the saved section of
+  an installed version is not lost). The stores: the playlists are one text under the key `playlists` of the `music` store,
+  the settings of the sound are one text under the key `sound` of the `sound` store, the folder of the lyrics files is in the
+  `lyrics` store, and the words that you gave List are files in the private folder `lyrics/` (one file for a song, named from
+  the key of the song).
+- 785 unit tests in all (132 new: the playlists, the `.lrc` reader, the timer and its fade, the presets and the laying of the
+  bands, and the check that every preset has its name in both languages).
+
+### Not yet
+- Playlists are not in the backup file of the list, and there is no export to or import from `.m3u8` yet.
+
 ## 2.8.1 — 2026-12-14
 
 ### Fixes in the Music tab

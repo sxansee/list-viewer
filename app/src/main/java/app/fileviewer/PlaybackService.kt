@@ -46,6 +46,9 @@ class PlaybackService : MediaSessionService() {
         saver = s
         p.addListener(s)
         handler.postDelayed(tick, SAVE_EVERY_MS)
+        // The effects on the sound and the timer of sleep work on this player; they are ready before the screen finds the player.
+        SoundFx.attach(applicationContext, p)
+        SleepTimer.attach(p)
         PlaybackLink.publish(p)
     }
 
@@ -95,6 +98,9 @@ class PlaybackService : MediaSessionService() {
         saver = null
         if (p != null) {
             PlaybackLink.gone(p)
+            // The timer puts the volume back while the player is still there.
+            SleepTimer.detach()
+            SoundFx.release()
             p.release()
         }
         s?.release()

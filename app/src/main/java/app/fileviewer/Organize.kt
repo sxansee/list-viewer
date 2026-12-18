@@ -48,14 +48,14 @@ import kotlinx.coroutines.delay
 fun displayName(info: Info, alias: String?): String =
     if (alias.isNullOrBlank()) info.name else alias + extensionOf(info.name)
 
-private fun selectAll(s: String) = TextFieldValue(s, TextRange(0, s.length))
+internal fun selectAll(s: String) = TextFieldValue(s, TextRange(0, s.length))
 
 /**
  * Puts the cursor into the text field, and so the keyboard on screen, as soon as the dialog opens. It is called from
  * inside the dialog's content; the window of a dialog is not always attached on the first frame, so it tries a few times.
  */
 @Composable
-private fun AutoFocus(focus: FocusRequester) {
+internal fun AutoFocus(focus: FocusRequester) {
     LaunchedEffect(Unit) {
         var tries = 0
         while (tries < 5) {
@@ -241,7 +241,7 @@ fun MoveDialog(
 }
 
 @Composable
-private fun PickRow(
+internal fun PickRow(
     icon: Int?,
     label: String,
     selected: Boolean,

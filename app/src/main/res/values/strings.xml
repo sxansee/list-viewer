@@ -416,4 +416,76 @@
     <string name="music_queue_remove">Remove from the queue</string>
     <string name="cd_favourite">Favourite</string>
     <string name="music_various_artists">Various artists</string>
+
+    <!-- Playlists -->
+    <string name="music_section_playlists">Playlists</string>
+    <string name="playlist_new">New playlist</string>
+    <string name="playlist_name_hint">Name</string>
+    <string name="playlist_add">Add to a playlist…</string>
+    <string name="playlist_add_title">Add to a playlist</string>
+    <string name="playlist_added">Added to “%1$s”</string>
+    <string name="playlist_already">Already in “%1$s”</string>
+    <string name="playlist_full">There is no room left in “%1$s”</string>
+    <string name="playlist_created">Playlist “%1$s” created</string>
+    <string name="playlist_limit">There are too many playlists</string>
+    <string name="playlist_rename_title">Rename the playlist</string>
+    <string name="playlist_delete_title">Delete the playlist?</string>
+    <string name="playlist_delete_body">“%1$s” will be deleted. The songs themselves stay on the device.</string>
+    <string name="playlist_remove_song">Remove from the playlist</string>
+    <string name="playlist_move_up">Move up</string>
+    <string name="playlist_move_down">Move down</string>
+    <plurals name="playlist_missing">
+        <item quantity="one">%d song was not found: its file was deleted, or the card is out.</item>
+        <item quantity="other">%d songs were not found: their files were deleted, or the card is out.</item>
+    </plurals>
+    <string name="playlist_missing_remove">Remove them from the playlist</string>
+    <string name="playlist_empty_title">This playlist is empty</string>
+    <string name="playlist_empty_body">Add songs with “Add to a playlist” in the menu of a song.</string>
+    <string name="playlists_empty_title">No playlists yet</string>
+    <string name="playlists_empty_body">Make a list of songs for the road, for the gym or for a mood.</string>
+
+    <!-- Player: the words of the song, the sleep timer, the sound -->
+    <string name="player_lyrics">Lyrics</string>
+    <string name="player_queue_save">Save the queue as a playlist</string>
+    <string name="lyrics_none_title">No lyrics for this song</string>
+    <string name="lyrics_none_body">The words are read from the tags of the file, or from a .lrc file next to it. You can also add them yourself.</string>
+    <string name="lyrics_choose_file">Choose a file…</string>
+    <string name="lyrics_paste">Paste the text…</string>
+    <string name="lyrics_folder">Folder with .lrc files…</string>
+    <string name="lyrics_folder_forget">Forget the folder with .lrc files</string>
+    <string name="lyrics_remove">Remove my text</string>
+    <string name="lyrics_paste_title">Lyrics of the song</string>
+    <string name="lyrics_paste_hint">Paste the words, plain or with times like [01:23.45]</string>
+    <string name="lyrics_saved">The text is saved</string>
+    <string name="lyrics_unreadable">There are no words in that file</string>
+    <string name="lyrics_folder_set">The folder is chosen: .lrc files are looked for there</string>
+    <string name="sleep_title">Sleep timer</string>
+    <string name="sleep_minutes">%d min</string>
+    <string name="sleep_more">+%d min</string>
+    <string name="sleep_end_of_song">At the end of this song</string>
+    <string name="sleep_running">The music stops in %1$s</string>
+    <string name="sleep_end_running">The music stops at the end of this song</string>
+    <string name="sleep_off">Turn off</string>
+    <string name="sound_title">Equalizer</string>
+    <string name="sound_enabled">Sound effects</string>
+    <string name="sound_bass">Bass boost</string>
+    <string name="sound_surround">Surround</string>
+    <string name="sound_reset">Reset</string>
+    <string name="sound_band">%1$s Hz</string>
+    <string name="sound_band_k">%1$s kHz</string>
+    <string name="sound_none">This phone does not let apps change the sound.</string>
+    <string name="eq_flat">Flat</string>
+    <string name="eq_bass">More bass</string>
+    <string name="eq_bass_cut">Less bass</string>
+    <string name="eq_treble">More treble</string>
+    <string name="eq_vocal">Vocal</string>
+    <string name="eq_rock">Rock</string>
+    <string name="eq_pop">Pop</string>
+    <string name="eq_jazz">Jazz</string>
+    <string name="eq_classical">Classical</string>
+    <string name="eq_dance">Dance</string>
+    <string name="eq_hiphop">Hip-hop</string>
+    <string name="eq_acoustic">Acoustic</string>
+    <string name="eq_loudness">Loudness</string>
+    <string name="eq_custom">Custom</string>
 </resources>

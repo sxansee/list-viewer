@@ -43,6 +43,10 @@ class Settings(c: Context) {
     var coverBackground by mutableStateOf(p.getBoolean("cover_background", true))
         private set
 
+    /** Whether the player of the music opens on the words of the song instead of the cover. */
+    var playerLyrics by mutableStateOf(p.getBoolean("player_lyrics", false))
+        private set
+
     /** The tab of the app that was open last: the files, or the music. */
     var tab by mutableStateOf(enumNamed(p.getString("tab", null), AppTab.FILES))
         private set
@@ -105,6 +109,11 @@ class Settings(c: Context) {
     fun updateCoverBackground(on: Boolean) {
         coverBackground = on
         p.edit().putBoolean("cover_background", on).apply()
+    }
+
+    fun updatePlayerLyrics(on: Boolean) {
+        playerLyrics = on
+        p.edit().putBoolean("player_lyrics", on).apply()
     }
 
     fun updateTab(v: AppTab) {

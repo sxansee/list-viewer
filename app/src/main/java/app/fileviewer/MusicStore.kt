@@ -12,7 +12,7 @@ import android.content.Context
 fun musicStore(c: Context): TextStore = PrefsStore(c.getSharedPreferences("music", Context.MODE_PRIVATE))
 
 /** A key that can be written one to a line: not empty and without line breaks or tabs. */
-private fun writable(key: String): Boolean = key.isNotBlank() && key.none { it == '\n' || it == '\r' || it == '\t' }
+internal fun writable(key: String): Boolean = key.isNotBlank() && key.none { it == '\n' || it == '\r' || it == '\t' }
 
 /**
  * The songs with a heart. They are kept in the order they were marked; [keys] lists the newest first. A song whose file is

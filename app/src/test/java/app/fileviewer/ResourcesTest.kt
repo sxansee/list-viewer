@@ -366,6 +366,22 @@ class ResourcesTest {
         assertTrue("used and not defined:\n" + problems.distinct().joinToString("\n"), problems.isEmpty())
     }
 
+    // ---- the equalizer
+
+    @Test
+    fun everyPresetOfTheEqualizerHasItsNameOnTheScreen() {
+        // The screen writes the name of a preset with a resource that the code picks by the id of the preset; a preset that is added to the logic
+        // and not to that choice would be shown as "Custom".
+        val code = main("java/app/fileviewer/PlayerSound.kt").readText(Charsets.UTF_8)
+        val picked = Regex("\"(\\w+)\"\\s*->\\s*R\\.string\\.(\\w+)").findAll(code).associate { it.groupValues[1] to it.groupValues[2] }
+        val known = defined()["string"].orEmpty()
+        for (preset in EQ_PRESETS) {
+            assertEquals("the name that is shown for the preset ${preset.id}", "eq_" + preset.id, picked[preset.id])
+            assertTrue("no text eq_${preset.id}", known.contains("eq_" + preset.id))
+        }
+        assertEquals("the name that is shown for the levels set by hand", "eq_custom", Regex("else\\s*->\\s*R\\.string\\.(\\w+)").find(code)?.groupValues?.get(1))
+    }
+
     // ---- the manifest
 
     @Test
