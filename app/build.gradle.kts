@@ -81,6 +81,8 @@ dependencies {
     implementation("androidx.webkit:webkit:1.11.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.media3:media3-exoplayer:1.4.1")
+    // The readers of the sound formats (the preview of a cut needs one that can seek exactly in an MP3).
+    implementation("androidx.media3:media3-extractor:1.4.1")
     implementation("androidx.media3:media3-ui:1.4.1")
     // The playback service: the media session that keeps music going with the screen off and gives it the notification and lock-screen controls.
     implementation("androidx.media3:media3-session:1.4.1")

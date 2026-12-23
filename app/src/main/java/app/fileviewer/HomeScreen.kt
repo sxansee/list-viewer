@@ -152,7 +152,7 @@ fun HomeScreen(
     var renaming by remember { mutableStateOf<RecentItem?>(null) }
     var moving by remember { mutableStateOf<Set<String>?>(null) }
     var locating by remember { mutableStateOf<RecentItem?>(null) }
-    var restored by remember { mutableStateOf<ImportResult?>(null) }
+    var restored by remember { mutableStateOf<Pair<ImportResult, MusicRestore>?>(null) }
     var askNewFolder by remember { mutableStateOf(false) }
     var askEditFolder by remember { mutableStateOf(false) }
     var askDeleteFolder by remember { mutableStateOf(false) }
@@ -216,8 +216,11 @@ fun HomeScreen(
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { target: Uri? ->
         if (target != null) {
             val b = store.backup()
+            val music = MusicData.of(ctx)
+            val lists = music.backupPlaylists()
+            val hearts = music.backupHearts()
             CoroutineScope(Dispatchers.IO).launch {
-                val ok = writeText(ctx, target, backupToJson(b.folders, b.files, System.currentTimeMillis()))
+                val ok = writeText(ctx, target, backupToJson(b.folders, b.files, System.currentTimeMillis(), lists, hearts))
                 withContext(Dispatchers.Main) { toast(ctx, if (ok) R.string.backup_saved else R.string.backup_failed) }
             }
         }
@@ -231,8 +234,9 @@ fun HomeScreen(
                     toast(ctx, R.string.restore_failed)
                 } else {
                     val r = store.mergeBackup(b)
+                    val m = MusicData.of(ctx).restore(b.playlists, b.hearts)
                     onChanged()
-                    if (r.added == 0 && r.updated == 0) toast(ctx, R.string.restore_nothing) else restored = r
+                    if (r.added == 0 && r.updated == 0 && m.nothing) toast(ctx, R.string.restore_nothing) else restored = Pair(r, m)
                 }
             }
         }
@@ -559,11 +563,21 @@ fun HomeScreen(
     }
     if (about) AboutDialog { about = false }
 
-    restored?.let { r ->
+    restored?.let { (r, m) ->
         AlertDialog(
             onDismissRequest = { restored = null },
             title = { Text(stringResource(R.string.restore_title)) },
-            text = { Text(stringResource(R.string.restore_body, r.added, r.updated)) },
+            text = {
+                val files = r.added > 0 || r.updated > 0
+                val parts = ArrayList<String>()
+                if (files) parts.add(stringResource(R.string.restore_files, r.added, r.updated))
+                if (m.playlists.created > 0 || m.playlists.extended > 0 || m.hearts > 0) {
+                    parts.add(stringResource(R.string.restore_music, m.playlists.created, m.playlists.extended, m.hearts))
+                }
+                if (m.playlists.skipped > 0) parts.add(stringResource(R.string.restore_skipped, m.playlists.skipped, MAX_PLAYLISTS))
+                if (files) parts.add(stringResource(R.string.restore_hint))
+                Text(parts.joinToString("\n\n"))
+            },
             confirmButton = { TextButton(onClick = { restored = null }) { Text(stringResource(R.string.close)) } }
         )
     }

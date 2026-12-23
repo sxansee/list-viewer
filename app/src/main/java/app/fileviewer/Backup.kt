@@ -4,10 +4,17 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
 /**
- * What a backup file holds: the folders and the entries of the list. The file is plain JSON, written and read here
- * without any library, so it can be checked on a computer without Android.
+ * What a backup file holds: the folders and the entries of the list and, since 2.10.0, the playlists of the music part and the songs with a
+ * heart (as the keys of the songs, see [songKey]). The file is plain JSON, written and read here without any library, so it can be checked
+ * on a computer without Android. A backup of an older version has no playlists and no hearts, and an older version reads a newer backup
+ * without them.
  */
-data class Backup(val folders: List<Folder>, val files: List<RecentItem>)
+data class Backup(
+    val folders: List<Folder>,
+    val files: List<RecentItem>,
+    val playlists: List<UserPlaylist> = emptyList(),
+    val hearts: List<String> = emptyList()
+)
 
 /** A backup is only text; anything bigger than this is not one. */
 const val BACKUP_MAX_BYTES = 8 * 1024 * 1024
@@ -17,7 +24,13 @@ const val BACKUP_MAX_FOLDERS = 500
 private val FOLDER_ID = Regex("[A-Za-z0-9_-]{1,32}")
 
 /** Writes the backup. [exported] is the time it was made (milliseconds), only for the person reading the file. */
-fun backupToJson(folders: List<Folder>, files: List<RecentItem>, exported: Long): String {
+fun backupToJson(
+    folders: List<Folder>,
+    files: List<RecentItem>,
+    exported: Long,
+    playlists: List<UserPlaylist> = emptyList(),
+    hearts: List<String> = emptyList()
+): String {
     val b = StringBuilder()
     b.append("{\n")
     b.append("  \"app\": \"List\",\n")
@@ -44,8 +57,33 @@ fun backupToJson(folders: List<Folder>, files: List<RecentItem>, exported: Long)
         if (f.pos > 0L) b.append(", \"pos\": ").append(f.pos)
         b.append("}")
     }
-    b.append(if (files.isEmpty()) "]\n" else "\n  ]\n")
-    b.append("}\n")
+    b.append(if (files.isEmpty()) "]" else "\n  ]")
+    if (playlists.isNotEmpty()) {
+        b.append(",\n  \"playlists\": [")
+        playlists.forEachIndexed { i, p ->
+            b.append(if (i == 0) "\n    " else ",\n    ")
+            b.append("{\"id\": ").append(quote(p.id))
+            b.append(", \"name\": ").append(quote(p.name))
+            b.append(", \"created\": ").append(p.created)
+            b.append(", \"changed\": ").append(p.changed)
+            b.append(", \"songs\": [")
+            p.keys.forEachIndexed { j, k ->
+                if (j > 0) b.append(", ")
+                b.append(quote(k))
+            }
+            b.append("]}")
+        }
+        b.append("\n  ]")
+    }
+    if (hearts.isNotEmpty()) {
+        b.append(",\n  \"hearts\": [")
+        hearts.forEachIndexed { i, k ->
+            b.append(if (i == 0) "\n    " else ",\n    ")
+            b.append(quote(k))
+        }
+        b.append("\n  ]")
+    }
+    b.append("\n}\n")
     return b.toString()
 }
 
@@ -93,7 +131,33 @@ fun backupFromJson(text: String): Backup? {
             )
         )
     }
-    return Backup(folders, files.distinctBy { it.uri })
+
+    val playlists = ArrayList<UserPlaylist>()
+    for (p in (root["playlists"] as? List<*> ?: emptyList<Any?>()).take(MAX_PLAYLISTS)) {
+        val m = p as? Map<*, *> ?: continue
+        val name = cleanPlaylistName(m["name"] as? String ?: "")
+        if (name.isEmpty()) continue
+        val keys = LinkedHashSet<String>()
+        for (k in (m["songs"] as? List<*> ?: emptyList<Any?>())) {
+            if (keys.size >= MAX_PLAYLIST_SONGS) break
+            if (k is String && k.length <= 2048 && writable(k)) keys.add(k)
+        }
+        playlists.add(
+            UserPlaylist(
+                id = (m["id"] as? String).orEmpty().take(64),
+                name = name,
+                created = (m["created"] as? Number)?.toLong()?.coerceAtLeast(0L) ?: 0L,
+                changed = (m["changed"] as? Number)?.toLong()?.coerceAtLeast(0L) ?: 0L,
+                keys = keys.toList()
+            )
+        )
+    }
+    val hearts = LinkedHashSet<String>()
+    for (k in (root["hearts"] as? List<*> ?: emptyList<Any?>())) {
+        if (hearts.size >= Favourites.MAX) break
+        if (k is String && k.length <= 2048 && writable(k)) hearts.add(k)
+    }
+    return Backup(folders, files.distinctBy { it.uri }, playlists, hearts.toList())
 }
 
 /** Reads at most [max] bytes; returns null when the stream is longer than that. */

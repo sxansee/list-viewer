@@ -3,6 +3,49 @@
 The newest version is first. The section of a version is what the release page shows for it (the list of commits that
 GitHub generates comes below it).
 
+## 2.10.0 — 2026-12-23
+
+### Tools for your music: tags, names, playlists as files, trimming
+
+- **Tags of several songs at once.** **⋮** on the page of an album, an artist, a folder or a playlist → *Tags of all these
+  songs*. Every field is shown once: the text that all the songs share, or *Different*. Only what you touch is written, to every
+  file; everything else in each file stays as it was. The tracks can be numbered in the order of the list, and the cover can be
+  put into all of the songs or removed from them. Android asks once for the whole batch, and the report says what was saved and
+  what was not. **⋮** on a song → *Edit tags* opens the editor for one song.
+- **Names of files from tags.** **⋮** on a song → *Rename file by tags*, or *Rename all by tags* on a page. Choose a pattern or
+  write your own from `{artist}`, `{title}`, `{album}`, `{albumartist}`, `{track}`, `{disc}` and `{year}`; every new name is
+  shown before anything happens, two files of a folder never get the same name, and the hearts, the history, the playlists and
+  the words that you gave List for a song follow the files.
+- **Trimming.** **⋮** on a song → *Trim*: the shape of the sound with two handles, buttons that move an edge by 1 s or 0.1 s,
+  listening to the piece, and a fade at its start and at its end. MP3 and M4A (AAC) pieces without fades are cut without
+  re-encoding, and a WAV piece stays WAV with or without fades; everything else is encoded as AAC in M4A. The piece is a new
+  file in *Music* (Android 10 and newer) or wherever you choose with *Save as…*; the song itself is never touched. The tags of
+  the song go into the piece.
+- **Playlists to and from files.** **⋮** on a playlist → *Export to a file (.m3u8)*; on the *Playlists* tab, *Import from a
+  file* reads `.m3u` and `.m3u8`. Songs are found by the ends of their paths, then by artist and title, and the message says
+  how many were not found.
+- **Playlists and favourites are in the backup** of the list. Restoring adds them to what is there: a playlist with the same
+  name (or one that is the same list) gets the songs that it lacks and keeps its order.
+- **Frames of the interface, in About.** How many frames were drawn, how many came late, how long the longest one took, and a
+  button that starts the count again; the numbers are copied with the details. If the app stutters on your phone, scroll for a
+  while, open **About**, copy the details and send them.
+
+### Changes inside
+- The logic is plain Kotlin with tests: `M3u.kt`, `RenameLogic.kt`, `BatchTags.kt`, `AudioCut.kt` (the MP3 frames, the WAV
+  samples, the fades) and `FrameStats.kt`. The Android parts: `PlaylistFiles.kt`, `MusicTools.kt`, `BatchTagsScreen.kt`,
+  `RenameScreen.kt`, `TrimScreen.kt`, `TrimCodec.kt` (the codecs of the system: the waveform, the AAC copy, the encoding) and
+  `FrameWatch.kt`.
+- The preview of a piece has a player of its own that seeks exactly, also in an MP3 without a seek table.
+- The tags of the whole song that would be wrong for a piece of an MP3 (its length above all) are not copied into the piece.
+- 919 unit tests in all (134 new: playlist files, the naming pattern, the tags of several files, the MP3 and WAV cutting and
+  the fades, the frame counter, the backup with playlists and hearts, and the hearts and playlists that follow renamed files).
+
+### Limits
+- The tools work on the songs of the *Music* tab; the *Files* tab has none of them yet.
+- Changing the tags of songs from the *Music* tab (one or many) and renaming them need Android 11 or newer.
+- An MP3 piece begins and ends at the borders of its frames (about 26 ms), and its very first frame may be silent.
+- A piece that is encoded again loses a little quality.
+
 ## 2.9.0 — 2026-12-17
 
 ### Music II: playlists, the words of a song, a sleep timer and an equalizer

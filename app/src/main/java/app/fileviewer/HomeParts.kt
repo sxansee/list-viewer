@@ -25,6 +25,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -484,6 +486,7 @@ fun AboutDialog(onClose: () -> Unit) {
     val about = remember { appInfo(ctx) }
     val crash = remember { crashStore(ctx).last() }
     val appName = stringResource(R.string.app_name)
+    var frames by remember { mutableStateOf(FrameWatch.stats.snapshot()) }
     AlertDialog(
         onDismissRequest = onClose,
         icon = { LogoTile(56.dp) },
@@ -496,7 +499,7 @@ fun AboutDialog(onClose: () -> Unit) {
             )
         },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (about.version.isNotEmpty()) {
                     Text(
                         stringResource(R.string.about_version, about.version),
@@ -533,6 +536,24 @@ fun AboutDialog(onClose: () -> Unit) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(R.string.about_frames_title), style = MaterialTheme.typography.labelMedium)
+                Text(
+                    if (frames.frames == 0L) {
+                        stringResource(R.string.about_frames_none)
+                    } else {
+                        stringResource(R.string.about_frames, frames.frames, "%.1f".format(frames.latePercent), frames.slow, frames.longestMs, frames.p90)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                TextButton(
+                    onClick = {
+                        FrameWatch.stats.reset()
+                        frames = FrameWatch.stats.snapshot()
+                    },
+                    contentPadding = PaddingValues(horizontal = 0.dp)
+                ) { Text(stringResource(R.string.about_frames_reset)) }
                 if (crash != null) {
                     Spacer(Modifier.height(6.dp))
                     TextButton(
@@ -544,7 +565,8 @@ fun AboutDialog(onClose: () -> Unit) {
         },
         dismissButton = {
             TextButton(onClick = {
-                copyText(ctx, appName, appDetails(ctx, about), R.string.about_copied)
+                val report = appDetails(ctx, about) + "\n" + frameReportLine(FrameWatch.stats.snapshot(), FrameWatch.refreshHz)
+                copyText(ctx, appName, report, R.string.about_copied)
             }) { Text(stringResource(R.string.about_copy)) }
         },
         confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } }

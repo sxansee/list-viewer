@@ -19,6 +19,8 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.mp3.Mp3Extractor
 
 /*
  * How audio is played. The queue (see Playlist.kt) is given to one player, which moves on from piece to piece by itself.
@@ -39,6 +41,19 @@ fun newAudioPlayer(ctx: Context): ExoPlayer = ExoPlayer.Builder(ctx)
     )
     .setHandleAudioBecomingNoisy(true)
     .setWakeMode(C.WAKE_MODE_LOCAL)
+    .build()
+
+/**
+ * A player to hear a piece of a song before it is cut: like [newAudioPlayer], but a jump lands exactly where asked, also in an MP3 that has no table for
+ * seeking (the table is built while the file is read).
+ */
+@OptIn(UnstableApi::class)
+fun newPreviewPlayer(ctx: Context): ExoPlayer = ExoPlayer.Builder(ctx)
+    .setMediaSourceFactory(
+        DefaultMediaSourceFactory(RepairingDataSourceFactory(ctx), DefaultExtractorsFactory().setMp3ExtractorFlags(Mp3Extractor.FLAG_ENABLE_INDEX_SEEKING))
+    )
+    .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
+    .setHandleAudioBecomingNoisy(true)
     .build()
 
 /** The queue as the items of a player: the address is also the id, and the name is shown until the tags of the file say better. */

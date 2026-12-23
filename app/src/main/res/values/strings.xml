@@ -38,6 +38,10 @@
     <string name="about_debug">Debug build: slower than the release version.</string>
     <string name="about_copy">Copy details</string>
     <string name="about_copied">Details copied</string>
+    <string name="about_frames_title">Frames of the interface</string>
+    <string name="about_frames">%1$d counted · late: %2$s%% · over 50 ms: %3$d · longest: %4$d ms · 9 of 10 under %5$d ms</string>
+    <string name="about_frames_none">Nothing counted yet</string>
+    <string name="about_frames_reset">Start counting again</string>
     <string name="about_crash">Copy the report of the last crash</string>
     <string name="about_sign">Signature %1$s</string>
     <string name="about_sign_public">The public key from the repository: anyone can make an update that this app would accept.</string>
@@ -123,7 +127,10 @@
     <string name="backup_failed">Couldn\'t save the backup</string>
     <string name="restore_failed">Couldn\'t read the backup. Choose a file that List saved.</string>
     <string name="restore_title">Backup restored</string>
-    <string name="restore_body">Added: %1$d, updated: %2$d.\n\nFiles that List can\'t reach yet are marked in red. Tap one and choose “Locate” to point List at the file again: its name, folder and place are kept.</string>
+    <string name="restore_files">Files: added %1$d, updated %2$d.</string>
+    <string name="restore_music">Playlists: new %1$d, extended %2$d. Favourites: new %3$d.</string>
+    <string name="restore_skipped">%1$d playlists did not fit: there can be at most %2$d.</string>
+    <string name="restore_hint">Files that List can\'t reach yet are marked in red. Tap one and choose “Locate” to point List at the file again: its name, folder and place are kept.</string>
     <string name="restore_nothing">Everything in this backup is already in your list.</string>
 
     <!-- Reading options -->
@@ -443,6 +450,15 @@
     <string name="playlist_empty_body">Add songs with “Add to a playlist” in the menu of a song.</string>
     <string name="playlists_empty_title">No playlists yet</string>
     <string name="playlists_empty_body">Make a list of songs for the road, for the gym or for a mood.</string>
+    <string name="playlist_default_name">Playlist</string>
+    <string name="playlist_export">Export to a file (.m3u8)</string>
+    <string name="playlist_exported">Playlist saved</string>
+    <string name="playlist_export_failed">Couldn\'t save the playlist</string>
+    <string name="playlist_import">Import from a file (.m3u8)</string>
+    <string name="playlist_import_failed">Couldn\'t read this file. Choose a playlist in the .m3u or .m3u8 format.</string>
+    <string name="playlist_import_none">None of the songs of this file were found on this device.</string>
+    <string name="playlist_imported">“%1$s”: added %2$d</string>
+    <string name="playlist_imported_missing">“%1$s”: added %2$d, not found: %3$d</string>
 
     <!-- Player: the words of the song, the sleep timer, the sound -->
     <string name="player_lyrics">Lyrics</string>
@@ -488,4 +504,94 @@
     <string name="eq_acoustic">Acoustic</string>
     <string name="eq_loudness">Loudness</string>
     <string name="eq_custom">Custom</string>
+    <!-- Tools of the music tab: tags of several songs, names from tags, trimming -->
+    <string name="song_tags">Edit tags</string>
+    <string name="song_rename">Rename file by tags</string>
+    <string name="song_trim">Trim</string>
+    <string name="page_tags">Tags of all these songs</string>
+    <string name="page_rename">Rename all by tags</string>
+    <string name="tag_access_old_android">Changing a song from the Music tab needs Android 11 or newer. Open the file on the Files tab and change its tags there.</string>
+
+    <string name="batch_screen">Tags of several songs</string>
+    <string name="batch_count">Songs: %1$d</string>
+    <string name="batch_none_title">Nothing to edit</string>
+    <string name="batch_none_body">The tags of none of these songs can be changed: their files cannot be read as audio with tags.</string>
+    <string name="batch_intro">Only what you change is written. A field that you leave alone keeps what each song has.</string>
+    <string name="batch_skipped">Left out: %1$d (their tags cannot be changed)</string>
+    <string name="batch_different">Different</string>
+    <string name="batch_will_clear">Will be emptied</string>
+    <string name="batch_clear_field">Empty this field</string>
+    <string name="batch_numbering">Number the tracks in order</string>
+    <string name="batch_number_from">From</string>
+    <string name="batch_number_total">Write the total too</string>
+    <string name="batch_order_title">Order of the songs</string>
+    <string name="batch_more">…and %1$d more</string>
+    <string name="batch_cover_have">%1$d of %2$d songs have a cover</string>
+    <string name="batch_cover_new">This picture will be put into every song</string>
+    <string name="batch_cover_going">The cover will be removed from every song</string>
+    <string name="batch_cover_undo">Undo</string>
+    <string name="batch_changes">Files to change: %1$d of %2$d</string>
+    <string name="batch_saving">Saving… %1$d of %2$d</string>
+    <string name="batch_stop">Stop</string>
+    <string name="batch_stopped">Stopped: the rest of the songs was not touched.</string>
+    <string name="batch_done">Done</string>
+    <string name="batch_done_trouble">Done, but not all</string>
+    <string name="batch_done_body">Saved: %1$d. Already right: %2$d. Failed: %3$d.</string>
+    <string name="batch_leave_title">Leave without saving?</string>
+    <string name="batch_leave_body">What you typed is not written to the files.</string>
+    <string name="batch_denied">Without the permission the files cannot be changed</string>
+    <string name="batch_old_android">Changing the tags of several songs at once needs Android 11 or newer.</string>
+
+    <string name="rename_screen">Names from tags</string>
+    <string name="rename_template">Pattern of the name</string>
+    <string name="rename_template_hint">The ending of each file is kept</string>
+    <string name="rename_unusable">Add at least one tag, such as {title}</string>
+    <string name="rename_same">Already has this name</string>
+    <string name="rename_empty">No tags for a name: left as it is</string>
+    <string name="rename_will">Files to rename: %1$d of %2$d</string>
+    <string name="rename_apply">Rename</string>
+    <string name="rename_confirm_title">Rename the files?</string>
+    <string name="rename_confirm_body">Files that get new names: %1$d. Favourites, history and playlists follow them.</string>
+    <string name="rename_old_android">Renaming files needs Android 11 or newer.</string>
+    <string name="rename_done_body">Renamed: %1$d. Failed: %2$d.</string>
+    <string name="rename_why_denied">no permission to change this file</string>
+    <string name="rename_why_refused">the system refused the name</string>
+    <string name="rename_why_other">could not rename</string>
+
+    <string name="trim_screen">Trim</string>
+    <string name="trim_loading">Looking into the file…</string>
+    <string name="trim_wave_loading">Drawing the waveform…</string>
+    <string name="trim_wave_missing">The waveform of this file cannot be drawn. The piece can still be chosen with the buttons below.</string>
+    <string name="trim_cd_wave">The sound of the song with the start and the end of the piece; drag to move them</string>
+    <string name="trim_unreadable">The sound of this file cannot be read, so it cannot be trimmed.</string>
+    <string name="trim_start">Start</string>
+    <string name="trim_end">End</string>
+    <string name="trim_seconds">%1$s s</string>
+    <string name="trim_off">off</string>
+    <string name="trim_fade_in">Fade in: %1$s</string>
+    <string name="trim_fade_out">Fade out: %1$s</string>
+    <string name="trim_play">Listen</string>
+    <string name="trim_stop">Stop</string>
+    <string name="trim_preview_failed">This song cannot be played here</string>
+    <string name="trim_note_mp3">The piece is cut without re-encoding: the sound stays exactly as it is. The edges fall on the borders of MP3 frames (about 26 ms).</string>
+    <string name="trim_note_wav">The samples are copied as they are; fades are applied to them.</string>
+    <string name="trim_note_m4a">The piece is copied without re-encoding. The edges fall on the borders of AAC packets (about 23 ms).</string>
+    <string name="trim_note_fade">With fades the piece is encoded again (AAC in M4A), so a little quality is lost.</string>
+    <string name="trim_note_other">This format cannot be cut as it is: the piece is encoded again as AAC (M4A).</string>
+    <string name="trim_old_android">On this version of Android the piece is saved with “Save as…”.</string>
+    <string name="trim_save_music">Save to Music</string>
+    <string name="trim_save_as">Save as…</string>
+    <string name="trim_working">Making the piece…</string>
+    <string name="trim_done_title">Saved</string>
+    <string name="trim_done_body">%1$s\nLength %2$s, %3$s.</string>
+    <string name="trim_done_lossless">without loss of quality</string>
+    <string name="trim_done_encoded">encoded again as AAC</string>
+    <string name="trim_done_where">Folder: %1$s</string>
+    <string name="trim_done_leave">To the music</string>
+    <string name="trim_done_more">Cut another</string>
+    <string name="trim_failed_title">The piece was not made</string>
+    <string name="trim_why_open">The file cannot be opened.</string>
+    <string name="trim_why_codec">The phone could not process the sound of this file.</string>
+    <string name="trim_why_empty">There is no sound in the chosen piece.</string>
+    <string name="trim_why_write">The new file could not be written. Check that there is free space.</string>
 </resources>

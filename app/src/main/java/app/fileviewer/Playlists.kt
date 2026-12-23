@@ -50,6 +50,16 @@ class UserPlaylist(val id: String, val name: String, val created: Long, val chan
     val size: Int get() = keys.size
 }
 
+/** What [Playlists.merge] did: lists that were made, lists that got songs, the songs that were put in, and the lists left out because there is no room. */
+class PlaylistsMerge(val created: Int, val extended: Int, val songs: Int, val skipped: Int) {
+    val nothing: Boolean get() = created == 0 && extended == 0 && songs == 0
+}
+
+/** What a restored backup brought into the music part: what happened to the lists, and how many hearts were new. */
+class MusicRestore(val playlists: PlaylistsMerge, val hearts: Int) {
+    val nothing: Boolean get() = playlists.nothing && playlists.skipped == 0 && hearts == 0
+}
+
 /** The keys of the songs of [list] that the [library] does not have. */
 fun missingKeys(list: UserPlaylist, library: Library): List<String> = list.keys.filter { library.songByKey(it) == null }
 
@@ -165,13 +175,7 @@ class Playlists(
     fun create(name: String, keys: List<String> = emptyList()): UserPlaylist? {
         val clean = cleanPlaylistName(name)
         if (clean.isEmpty() || lists.size >= MAX_PLAYLISTS) return null
-        var id = newId()
-        var tries = 0
-        while ((!writable(id) || find(id) != null) && tries < 20) {
-            id = newId()
-            tries++
-        }
-        if (!writable(id) || find(id) != null) return null
+        val id = freshId() ?: return null
         val t = now()
         val e = Entry(id, uniquePlaylistName(clean, lists.map { it.name }), t, t)
         for (k in keys) {
@@ -181,6 +185,65 @@ class Playlists(
         lists.add(e)
         save()
         return snapshot(e)
+    }
+
+    /** An id that no list has, or null when none was found. */
+    private fun freshId(): String? {
+        var id = newId()
+        var tries = 0
+        while ((!writable(id) || find(id) != null) && tries < 20) {
+            id = newId()
+            tries++
+        }
+        return if (!writable(id) || find(id) != null) null else id
+    }
+
+    /**
+     * Brings in the lists of a backup. A list that is here already (the one with the same id, else the one with the same name, capitals do not
+     * matter) gets the songs it lacks at its end and keeps its name and order; a list that is not is made with the name, the songs and the times
+     * it had. Lists that no longer fit under [MAX_PLAYLISTS] are left out and counted.
+     */
+    fun merge(incoming: List<UserPlaylist>): PlaylistsMerge {
+        var created = 0
+        var extended = 0
+        var songs = 0
+        var skipped = 0
+        for (p in incoming) {
+            val name = cleanPlaylistName(p.name)
+            if (name.isEmpty()) continue
+            val same = name.lowercase()
+            val e = find(p.id) ?: lists.firstOrNull { it.name.lowercase() == same }
+            if (e != null) {
+                var added = 0
+                for (k in p.keys) {
+                    if (e.keys.size >= MAX_PLAYLIST_SONGS) break
+                    if (writable(k) && e.add(k)) added++
+                }
+                if (added > 0) {
+                    e.changed = now()
+                    songs += added
+                    extended++
+                }
+            } else if (lists.size >= MAX_PLAYLISTS) {
+                skipped++
+            } else {
+                val id = (if (writable(p.id) && find(p.id) == null) p.id else freshId())
+                if (id == null) {
+                    skipped++
+                    continue
+                }
+                val made = Entry(id, name, p.created.coerceAtLeast(0L), p.changed.coerceAtLeast(0L))
+                for (k in p.keys) {
+                    if (made.keys.size >= MAX_PLAYLIST_SONGS) break
+                    if (writable(k)) made.add(k)
+                }
+                lists.add(made)
+                created++
+                songs += made.keys.size
+            }
+        }
+        if (created > 0 || extended > 0) save()
+        return PlaylistsMerge(created, extended, songs, skipped)
     }
 
     /** Gives the list another name (a name that another list has gets a number). False when nothing changed. */
@@ -236,6 +299,30 @@ class Playlists(
             save()
         }
         return removed
+    }
+
+    /**
+     * Gives the songs of renamed files their new keys in every list ([changes] maps an old key to the new one); each song stays at its place, and a song
+     * that is in a list under both keys stays once. The lists do not count as changed: the person did not change them. Returns how many songs were moved.
+     */
+    fun rekey(changes: Map<String, String>): Int {
+        var moved = 0
+        for (e in lists) {
+            if (e.keys.none { it in changes }) continue
+            val next = ArrayList<String>(e.keys.size)
+            val seen = HashSet<String>()
+            for (k in e.keys) {
+                val n = changes[k] ?: k
+                if (n != k) moved++
+                if (writable(n) && seen.add(n)) next.add(n)
+            }
+            e.keys.clear()
+            e.keys.addAll(next)
+            e.set.clear()
+            e.set.addAll(next)
+        }
+        if (moved > 0) save()
+        return moved
     }
 
     /** Moves the song at position [from] of the list to position [to] (the others shift). False when a position is not in the list or nothing moves. */

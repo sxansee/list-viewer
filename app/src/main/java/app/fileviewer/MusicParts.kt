@@ -79,6 +79,15 @@ interface SongMenu {
     fun goToArtist(song: Song)
 
     fun share(song: Song)
+
+    /** Opens the editor of the tags of the song. */
+    fun editTags(song: Song)
+
+    /** Opens the screen that names the file of the song after its tags. */
+    fun renameByTags(song: Song)
+
+    /** Opens the screen that cuts a piece out of the song. */
+    fun trim(song: Song)
 }
 
 private fun sectionLabel(s: MusicSection): Int = when (s) {
@@ -309,6 +318,21 @@ fun NewPlaylistRow(onClick: () -> Unit) {
     }
 }
 
+/** The row under the one that makes a new playlist: the one that makes a playlist from a file. */
+@Composable
+fun ImportPlaylistRow(onClick: () -> Unit) {
+    RowCard(onClick) {
+        Box(
+            Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Ico(R.drawable.ic_upload, null, Modifier.size(26.dp), MaterialTheme.colorScheme.onSecondaryContainer)
+        }
+        Spacer(Modifier.width(14.dp))
+        Text(stringResource(R.string.playlist_import), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
 /** What stands at the end of a playlist that has songs the device does not have: how many, and the button that takes them out of the list. */
 @Composable
 fun PlaylistMissing(text: String, onRemove: () -> Unit) {
@@ -492,6 +516,30 @@ private fun SongMenuPopup(song: Song, heart: Boolean, menu: SongMenu, onDismiss:
                 }
             )
         }
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.song_tags)) },
+            leadingIcon = { Ico(R.drawable.ic_tag) },
+            onClick = {
+                onDismiss()
+                menu.editTags(song)
+            }
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.song_rename)) },
+            leadingIcon = { Ico(R.drawable.ic_edit) },
+            onClick = {
+                onDismiss()
+                menu.renameByTags(song)
+            }
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.song_trim)) },
+            leadingIcon = { Ico(R.drawable.ic_scissors) },
+            onClick = {
+                onDismiss()
+                menu.trim(song)
+            }
+        )
         DropdownMenuItem(
             text = { Text(stringResource(R.string.action_share)) },
             leadingIcon = { Ico(R.drawable.ic_share) },

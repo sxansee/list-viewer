@@ -1,10 +1,12 @@
 package app.fileviewer
 
+import android.app.Activity
 import android.graphics.Bitmap
 import android.net.Uri
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -121,7 +123,19 @@ fun TagEditorScreen(uri: Uri, near: Neighbours?, onSwitch: (String) -> Unit, onC
         original = null
         if (target != null && e != null) model.exportOriginal(e, target)
     }
-    val askAccess = { grant.launch(uri) }
+    // A song of the music tab is a file of the media store: the system asks the person itself (one dialog), and the same address comes back as the right.
+    val mediaGrant = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        model.accessPicked(if (result.resultCode == Activity.RESULT_OK) uri else null)
+    }
+    val askAccess = {
+        if (isMediaUri(uri)) {
+            // The picker cannot grant the right to a file of the media store (what it hands back is another address).
+            val request = writeRequest(ctx, listOf(uri))
+            if (request != null) mediaGrant.launch(IntentSenderRequest.Builder(request).build()) else model.accessUnavailable()
+        } else {
+            grant.launch(uri)
+        }
+    }
 
     LaunchedEffect(model) { model.open() }
     // Whatever an earlier run left behind (copies that nobody can use any more) is cleared once.
@@ -363,7 +377,7 @@ private fun SaveBar(changed: Boolean, busy: Boolean, onReset: () -> Unit, onSave
 }
 
 /** The words for a field. */
-private fun labelOf(field: TagField): Int = when (field) {
+internal fun labelOf(field: TagField): Int = when (field) {
     TagField.TITLE -> R.string.tag_title
     TagField.ARTIST -> R.string.tag_artist
     TagField.ALBUM -> R.string.tag_album
@@ -518,7 +532,7 @@ private fun TagInput(
 
 /** A notice at the top of the form, with the buttons that answer it. */
 @Composable
-private fun Banner(icon: Int, text: String, warn: Boolean, actions: @Composable RowScope.() -> Unit = {}) {
+internal fun Banner(icon: Int, text: String, warn: Boolean, actions: @Composable RowScope.() -> Unit = {}) {
     val background = if (warn) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer
     val content = if (warn) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSecondaryContainer
     Surface(shape = RoundedCornerShape(14.dp), color = background, contentColor = content) {

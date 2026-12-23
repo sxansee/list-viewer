@@ -129,4 +129,61 @@ class BackupTest {
         assertEquals(0, readLimited(ByteArrayInputStream(ByteArray(0)), 10)!!.size)
         assertEquals(20000, readLimited(ByteArrayInputStream(ByteArray(20000)), 1 shl 20)!!.size)
     }
+
+    private val lists = listOf(
+        UserPlaylist("p1", "Road \"trip\"", 100L, 200L, listOf("primary:Music/a.mp3", "primary:Music/Ünï/b c.flac")),
+        UserPlaylist("p2", "Empty", 5L, 5L, emptyList())
+    )
+
+    @Test
+    fun playlistsAndHeartsSurviveAWriteAndARead() {
+        val hearts = listOf("primary:Music/a.mp3", "primary:Music/z.mp3")
+        val back = backupFromJson(backupToJson(folders, files, 1L, lists, hearts))!!
+        assertEquals(2, back.playlists.size)
+        assertEquals("Road \"trip\"", back.playlists[0].name)
+        assertEquals(lists[0].keys, back.playlists[0].keys)
+        assertEquals(100L, back.playlists[0].created)
+        assertEquals(200L, back.playlists[0].changed)
+        assertEquals(emptyList<String>(), back.playlists[1].keys)
+        assertEquals(hearts, back.hearts)
+        assertEquals(files.size, back.files.size)
+    }
+
+    @Test
+    fun aBackupWithoutThemIsWrittenAsItWasBefore() {
+        val text = backupToJson(folders, files, 7L)
+        assertTrue(!text.contains("playlists") && !text.contains("hearts"))
+        val back = backupFromJson(text)!!
+        assertEquals(emptyList<UserPlaylist>(), back.playlists)
+        assertEquals(emptyList<String>(), back.hearts)
+        assertEquals("]\n}\n", text.takeLast(4))
+    }
+
+    @Test
+    fun anOldBackupReadsWithoutPlaylists() {
+        val old = "{\"app\": \"List\", \"format\": 1, \"files\": []}"
+        val back = backupFromJson(old)!!
+        assertEquals(0, back.playlists.size)
+        assertEquals(0, back.hearts.size)
+    }
+
+    @Test
+    fun nonsenseInThePlaylistsIsLeftOut() {
+        val text = "{\"app\": \"List\", \"files\": [], \"playlists\": [5, {\"name\": \"  \", \"songs\": [\"a\"]}, " +
+            "{\"name\": \"Ok\", \"songs\": [\"a\", \"a\", 3, \"b\\tc\", \"d\"]}, {\"songs\": [\"x\"]}], " +
+            "\"hearts\": [\"h\", \"h\", 7, \"i\\nj\", \"k\"]}"
+        val back = backupFromJson(text)!!
+        assertEquals(1, back.playlists.size)
+        assertEquals("Ok", back.playlists[0].name)
+        assertEquals(listOf("a", "d"), back.playlists[0].keys)
+        assertEquals(listOf("h", "k"), back.hearts)
+    }
+
+    @Test
+    fun thereAreNoMorePlaylistsOrSongsThanTheAppHolds() {
+        val many = (1..MAX_PLAYLISTS + 20).map { UserPlaylist("i$it", "List $it", 0L, 0L, listOf("k$it")) }
+        assertEquals(MAX_PLAYLISTS, backupFromJson(backupToJson(folders, files, 1L, many))!!.playlists.size)
+        val long = UserPlaylist("l", "Long", 0L, 0L, (1..MAX_PLAYLIST_SONGS + 30).map { "s$it" })
+        assertEquals(MAX_PLAYLIST_SONGS, backupFromJson(backupToJson(folders, files, 1L, listOf(long)))!!.playlists[0].keys.size)
+    }
 }

@@ -22,7 +22,21 @@ private const val MAX_LYRICS_BYTES = 1_000_000
 private fun lyricsDir(ctx: Context): File = File(ctx.filesDir, "lyrics")
 
 /** The file with the words that the person gave for [song]: its name is a number made of the key of the song, so that it can be found again and never clashes with a path. */
-private fun attachedFile(ctx: Context, song: Song): File = File(lyricsDir(ctx), java.lang.Long.toHexString(textHash(song.key)) + ".txt")
+private fun attachedFile(ctx: Context, song: Song): File = attachedFileOf(ctx, song.key)
+
+private fun attachedFileOf(ctx: Context, key: String): File = File(lyricsDir(ctx), java.lang.Long.toHexString(textHash(key)) + ".txt")
+
+/** The words that were given for the song under the key [from] are given for the one under [to]: a renamed file is still the same song. What [to] has already is kept. */
+fun moveAttachedLyrics(ctx: Context, from: String, to: String) {
+    if (from == to) return
+    try {
+        val old = attachedFileOf(ctx, from)
+        val target = attachedFileOf(ctx, to)
+        if (old.isFile && !target.exists()) old.renameTo(target)
+    } catch (e: Exception) {
+        // The words stay where they were; the song only loses them.
+    }
+}
 
 fun hasAttachedLyrics(ctx: Context, song: Song): Boolean = attachedFile(ctx, song).isFile
 

@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,6 +68,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // The music tab: the library of the device in seven parts (songs, albums, artists, playlists, folders, favourites, history), a search over all of it,
@@ -96,7 +98,8 @@ private class MusicUi(
     private val push: (String) -> Unit,
     private val askList: (List<Song>) -> Unit,
     val askRename: (String) -> Unit,
-    val askDelete: (String) -> Unit
+    val askDelete: (String) -> Unit,
+    private val askTool: (MusicTool) -> Unit
 ) : SongMenu {
     private val res: Resources get() = ctx.resources
 
@@ -209,6 +212,17 @@ private class MusicUi(
     override fun goToArtist(song: Song) = openArtist(song.artistKey)
 
     override fun share(song: Song) = shareFile(ctx, Uri.parse(song.uri), song.mime ?: "audio/*")
+
+    override fun editTags(song: Song) = askTool(MusicTool.Tags(listOf(song)))
+
+    override fun renameByTags(song: Song) = askTool(MusicTool.Rename(listOf(song)))
+
+    override fun trim(song: Song) = askTool(MusicTool.Trim(song))
+
+    /** Tools that work on all the songs of a page at once. */
+    fun tagsOf(songs: List<Song>) = askTool(MusicTool.Tags(songs))
+
+    fun renameAll(songs: List<Song>) = askTool(MusicTool.Rename(songs))
 
     /** Queues a song and says so; with nothing playing the song simply starts, and there is nothing to say. */
     private fun queued(message: Int, job: () -> Unit) {
@@ -530,7 +544,7 @@ private fun LazyListScope.playlistPage(list: UserPlaylist, songs: List<Song>, mi
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @Composable () -> Unit) {
+fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, onTool: (MusicTool) -> Unit, bottomBar: @Composable () -> Unit) {
     val ctx = LocalContext.current
     val focus = LocalFocusManager.current
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -553,6 +567,47 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
     var renameId by remember { mutableStateOf<String?>(null) }
     var deleteId by remember { mutableStateOf<String?>(null) }
     var pageMenu by remember { mutableStateOf(false) }
+
+    // ---- the lists as files: the list that is being written to a file (".m3u8" is not a type that every system knows, so the type is the plain "any file"
+    // and the name carries the ending), and the file that a list is made from.
+    val scope = rememberCoroutineScope()
+    var exportId by remember { mutableStateOf<String?>(null) }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { target: Uri? ->
+        val list = exportId?.let { data.playlist(it) }
+        exportId = null
+        if (target != null && list != null) {
+            val text = m3uForList(list, data.library)
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) { writeText(ctx, target, text) }
+                Toast.makeText(ctx, ctx.getString(if (ok) R.string.playlist_exported else R.string.playlist_export_failed), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? ->
+        if (u != null) {
+            scope.launch {
+                val source = withContext(Dispatchers.IO) { readM3uFile(ctx, u) }
+                val message = if (source == null) {
+                    ctx.getString(R.string.playlist_import_failed)
+                } else {
+                    val songs = data.library.songs
+                    val match = withContext(Dispatchers.Default) { matchM3u(source.file.entries, songs) }
+                    if (match.songs.isEmpty()) {
+                        ctx.getString(R.string.playlist_import_none)
+                    } else {
+                        val name = m3uListName(source.file, source.fileName, ctx.getString(R.string.playlist_default_name))
+                        val made = data.createPlaylist(name, match.songs)
+                        when {
+                            made == null -> ctx.getString(R.string.playlist_limit)
+                            match.missing > 0 -> ctx.getString(R.string.playlist_imported_missing, made.name, match.songs.size, match.missing)
+                            else -> ctx.getString(R.string.playlist_imported, made.name, match.songs.size)
+                        }
+                    }
+                }
+                Toast.makeText(ctx, message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     // ---- the permission to read the audio files
     val permission = remember { audioPermission() }
@@ -619,7 +674,8 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
             push = { key -> stack = stack + key },
             askList = { songs -> pickFor = songs },
             askRename = { id -> renameId = id },
-            askDelete = { id -> deleteId = id }
+            askDelete = { id -> deleteId = id },
+            askTool = onTool
         )
     }
     val page = stack.lastOrNull()
@@ -739,6 +795,8 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
                     if (onPage) {
                         // A page of songs can be put into a playlist whole; a playlist can be renamed and deleted.
                         val wholePage = album?.songs ?: artist?.songs ?: folder?.songs ?: emptyList()
+                        // The songs of the page that the tools work on: those of the page, or those of the playlist that the device has.
+                        val toolSongs = if (playlist != null) playlistSongs else wholePage
                         Box {
                             IconButton(onClick = { pageMenu = true }) {
                                 Ico(R.drawable.ic_more_vert, stringResource(R.string.cd_more))
@@ -751,6 +809,11 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
                                         onClick = { pageMenu = false; renameId = playlist.id }
                                     )
                                     DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.playlist_export)) },
+                                        leadingIcon = { Ico(R.drawable.ic_download) },
+                                        onClick = { pageMenu = false; exportId = playlist.id; exporter.launch(m3uFileName(playlist.name)) }
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text(stringResource(R.string.delete)) },
                                         leadingIcon = { Ico(R.drawable.ic_trash) },
                                         onClick = { pageMenu = false; deleteId = playlist.id }
@@ -760,6 +823,18 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
                                         text = { Text(stringResource(R.string.playlist_add)) },
                                         leadingIcon = { Ico(R.drawable.ic_playlist_add) },
                                         onClick = { pageMenu = false; pickFor = wholePage }
+                                    )
+                                }
+                                if (toolSongs.isNotEmpty()) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.page_tags)) },
+                                        leadingIcon = { Ico(R.drawable.ic_tag) },
+                                        onClick = { pageMenu = false; ui.tagsOf(toolSongs) }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.page_rename)) },
+                                        leadingIcon = { Ico(R.drawable.ic_edit) },
+                                        onClick = { pageMenu = false; ui.renameAll(toolSongs) }
                                     )
                                 }
                             }
@@ -914,6 +989,7 @@ fun MusicScreen(settings: Settings, data: MusicData, hub: MusicHub, bottomBar: @
 
                         MusicSection.PLAYLISTS -> {
                             item(key = "playlist-new", contentType = KIND_NEW) { NewPlaylistRow { askNew = true } }
+                            item(key = "playlist-import", contentType = KIND_NEW) { ImportPlaylistRow { importer.launch(arrayOf("*/*")) } }
                             if (lists.isEmpty()) {
                                 item(key = "playlists-empty", contentType = KIND_NOTICE) {
                                     MusicNotice(

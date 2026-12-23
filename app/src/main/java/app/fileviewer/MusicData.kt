@@ -218,6 +218,37 @@ class MusicData private constructor(private val app: Context) {
         if (lists.move(id, from, to)) listsChanged()
     }
 
+    // ---- renamed files
+
+    /**
+     * Notes that files were renamed. What the person marked or made under the old keys (hearts, history, playlists, the words given for a song) follows to
+     * the new ones; [changes] maps an old key (see [songKey]) to the new one. The library is read again by the screen that renamed.
+     */
+    fun rekey(changes: Map<String, String>) {
+        if (changes.isEmpty()) return
+        if (favourites.rekey(changes) > 0) hearts = favourites.keys().toSet()
+        if (history.rekey(changes) > 0) played = history.entries()
+        if (lists.rekey(changes) > 0) listsChanged()
+        for ((from, to) in changes) moveAttachedLyrics(app, from, to)
+    }
+
+    // ---- the backup
+
+    /** The lists of songs as a backup holds them. */
+    fun backupPlaylists(): List<UserPlaylist> = lists.all()
+
+    /** The keys of the songs with a heart, the one marked last first, as a backup holds them. */
+    fun backupHearts(): List<String> = favourites.keys()
+
+    /** Brings in the lists and the hearts of a backup; what is here already stays (see [Playlists.merge] and [Favourites.addAll]). */
+    fun restore(playlists: List<UserPlaylist>, hearts: List<String>): MusicRestore {
+        val merged = lists.merge(playlists)
+        if (!merged.nothing) listsChanged()
+        val added = favourites.addAll(hearts)
+        if (added > 0) this.hearts = favourites.keys().toSet()
+        return MusicRestore(merged, added)
+    }
+
     companion object {
         @Volatile
         private var instance: MusicData? = null

@@ -45,8 +45,12 @@ class HostActivity : ComponentActivity() {
     /** True while the open document was handed over by another app ("Open with", "Share"): Back then returns to that app. */
     private var external = false
 
+    /** Ends the counting of the frames of this window (see [FrameWatch]). */
+    private var stopFrameWatch: (() -> Unit)? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        stopFrameWatch = FrameWatch.watch(this)
         settings = Settings(applicationContext)
         // The window is painted in the colours of the theme before the first frame, so that nothing flashes when the app starts.
         val systemDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -83,6 +87,12 @@ class HostActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onDestroy() {
+        stopFrameWatch?.invoke()
+        stopFrameWatch = null
+        super.onDestroy()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -200,6 +210,8 @@ fun App(settings: Settings, uri: Uri?, queue: List<String>, onOpen: (Uri, List<S
     }
     // While a file is open its viewer looks after the failures of the player itself.
     SideEffect { hub.viewerOpen = uri != null }
+    // What the music tab asked for besides playing (the tags of songs, naming their files, cutting a piece out of one): a screen that lies over the tab.
+    var tool by remember { mutableStateOf<MusicTool?>(null) }
     // The player of the whole screen; it is closed when the music stops (and it is never open without music).
     var player by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(hub.active) { if (!hub.active) player = false }
@@ -242,7 +254,7 @@ fun App(settings: Settings, uri: Uri?, queue: List<String>, onOpen: (Uri, List<S
             } else if (place.appearance) {
                 AppearanceScreen(settings) { appearance = false }
             } else if (place.tab == AppTab.MUSIC) {
-                MusicScreen(settings, music, hub, chrome)
+                MusicScreen(settings, music, hub, { tool = it }, chrome)
             } else {
                 HomeScreen(
                     items = items,
@@ -265,6 +277,13 @@ fun App(settings: Settings, uri: Uri?, queue: List<String>, onOpen: (Uri, List<S
             exit = fadeOut(tween(160)) + slideOutVertically(tween(260)) { it / 6 }
         ) {
             NowPlayingScreen(hub, music, settings) { player = false }
+        }
+        // The tools lie over everything else, with the player below them: they are screens of their own and take the whole of the window.
+        val active = tool
+        if (active != null && uri == null) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                MusicToolScreen(active, music) { tool = null }
+            }
         }
         val report = crash
         if (report != null && uri == null) {

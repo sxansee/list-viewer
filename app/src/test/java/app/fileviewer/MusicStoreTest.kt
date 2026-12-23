@@ -187,4 +187,86 @@ class MusicStoreTest {
         assertTrue(h.isEmpty)
         assertNull(s.map["history"])
     }
+
+    @Test
+    fun heartsOfABackupComeBackInTheSameOrder() {
+        val f = Favourites(MapStore())
+        assertEquals(3, f.addAll(listOf("c", "b", "a")))
+        assertEquals(listOf("c", "b", "a"), f.keys())
+    }
+
+    @Test
+    fun heartsOfABackupGoBeforeTheOnesThatAreHere() {
+        val f = Favourites(MapStore())
+        f.add("mine1")
+        f.add("mine2")
+        assertEquals(2, f.addAll(listOf("c", "mine1", "b", "c", "bad\tkey", "")))
+        assertEquals(listOf("mine2", "mine1", "c", "b"), f.keys())
+        assertEquals(0, f.addAll(listOf("c", "b")))
+        assertEquals(listOf("mine2", "mine1", "c", "b"), f.keys())
+    }
+
+    @Test
+    fun heartsOfABackupAreKeptWithinTheLimitAndSurviveARestart() {
+        val s = MapStore()
+        val f = Favourites(s, max = 3)
+        f.add("x")
+        // Five new ones, the newest first; there is room for three hearts all in all, and the oldest go first.
+        val kept = f.addAll(listOf("n5", "n4", "n3", "n2", "n1"))
+        assertEquals(listOf("x", "n5", "n4"), f.keys())
+        assertEquals(2, kept)
+        assertEquals(listOf("x", "n5", "n4"), Favourites(s, max = 3).keys())
+    }
+
+    @Test
+    fun heartsFollowARenamedFileAndKeepTheirPlace() {
+        val s = MapStore()
+        val f = Favourites(s)
+        f.add("old1")
+        f.add("keep")
+        f.add("old2")
+        assertEquals(2, f.rekey(mapOf("old1" to "new1", "old2" to "new2", "never" to "x")))
+        assertEquals(listOf("new2", "keep", "new1"), f.keys())
+        assertTrue(f.has("new1"))
+        assertFalse(f.has("old1"))
+        assertEquals(listOf("new2", "keep", "new1"), Favourites(s).keys())
+        assertEquals(0, f.rekey(mapOf("nothing" to "else")))
+    }
+
+    @Test
+    fun aHeartIsOnceWhenBothKeysHadOne() {
+        val f = Favourites(MapStore())
+        f.add("old")
+        f.add("new")
+        assertEquals(1, f.rekey(mapOf("old" to "new")))
+        assertEquals(listOf("new"), f.keys())
+        assertEquals(1, f.count)
+    }
+
+    @Test
+    fun theHistoryFollowsARenamedFileWithItsTime() {
+        var t = 100L
+        val s = MapStore()
+        val h = History(s, now = { ++t })
+        h.add("a")
+        h.add("old")
+        h.add("b")
+        val before = h.entries().first { it.key == "old" }.time
+        assertEquals(1, h.rekey(mapOf("old" to "new")))
+        assertEquals(listOf("b", "new", "a"), h.entries().map { it.key })
+        assertEquals(before, h.entries().first { it.key == "new" }.time)
+        assertEquals(listOf("b", "new", "a"), History(s).entries().map { it.key })
+        assertEquals(0, h.rekey(emptyMap()))
+    }
+
+    @Test
+    fun theHistoryKeepsTheNewestWhenBothKeysWereThere() {
+        var t = 0L
+        val h = History(MapStore(), now = { ++t })
+        h.add("new")
+        h.add("x")
+        h.add("old")
+        assertEquals(1, h.rekey(mapOf("old" to "new")))
+        assertEquals(listOf("new", "x"), h.entries().map { it.key })
+    }
 }

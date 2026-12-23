@@ -337,6 +337,12 @@ class TagModel(context: Context, private val scope: CoroutineScope, val uri: Uri
 
     /* ----- The right to change the file ----- */
 
+    /** The system has no way to give the right to change this file: a song of the music tab before Android 11, which only the system itself may change. */
+    fun accessUnavailable() {
+        saveAfterAccess = false
+        notice = Notice(R.string.tag_access_old_android)
+    }
+
     /** The picker of the system came back with [picked] (null when it was left). */
     fun accessPicked(picked: Uri?) {
         val wanted = saveAfterAccess

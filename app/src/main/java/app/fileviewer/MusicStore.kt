@@ -49,6 +49,45 @@ class Favourites(private val store: TextStore, private val max: Int = MAX) {
         save()
     }
 
+    /**
+     * Marks the [keys] that are not marked yet; a restored backup comes in this way. They go before the hearts that are here, as the oldest, in the
+     * order they are given in (the newest first, as [keys] lists them), so a device with no hearts gets the same order back. Returns how many
+     * were new (and are kept: when there are too many, the oldest are the first to go).
+     */
+    fun addAll(keys: List<String>): Int {
+        val fresh = ArrayList<String>()
+        val seen = HashSet<String>()
+        for (k in keys) if (writable(k) && k !in set && seen.add(k)) fresh.add(k)
+        if (fresh.isEmpty()) return 0
+        order.addAll(0, fresh.asReversed())
+        set.addAll(fresh)
+        while (order.size > max) set.remove(order.removeAt(0))
+        save()
+        return fresh.count { it in set }
+    }
+
+    /**
+     * Gives the hearts of renamed files their new keys ([changes] maps an old key to the new one), each at the place it had. When both keys of a
+     * file were marked the heart stays once. Returns how many hearts were moved.
+     */
+    fun rekey(changes: Map<String, String>): Int {
+        var moved = 0
+        val next = ArrayList<String>(order.size)
+        val seen = HashSet<String>()
+        for (k in order) {
+            val n = changes[k] ?: k
+            if (n != k) moved++
+            if (writable(n) && seen.add(n)) next.add(n)
+        }
+        if (moved == 0) return 0
+        order.clear()
+        order.addAll(next)
+        set.clear()
+        set.addAll(next)
+        save()
+        return moved
+    }
+
     /** Puts a heart on the song, or takes it off. Returns whether the song has a heart now. */
     fun toggle(key: String): Boolean {
         if (has(key)) {
@@ -109,6 +148,23 @@ class History(
 
     fun remove(key: String) {
         if (list.removeAll { it.key == key }) save()
+    }
+
+    /** Gives the songs of renamed files their new keys ([changes] maps an old key to the new one), each at the place it had; a song that is there twice stays once. */
+    fun rekey(changes: Map<String, String>): Int {
+        var moved = 0
+        val next = ArrayList<HistoryEntry>(list.size)
+        val seen = HashSet<String>()
+        for (e in list) {
+            val n = changes[e.key] ?: e.key
+            if (n != e.key) moved++
+            if (writable(n) && seen.add(n)) next.add(if (n == e.key) e else HistoryEntry(n, e.time))
+        }
+        if (moved == 0) return 0
+        list.clear()
+        list.addAll(next)
+        save()
+        return moved
     }
 
     fun clear() {

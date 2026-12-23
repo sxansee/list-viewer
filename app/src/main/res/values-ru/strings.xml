@@ -36,6 +36,10 @@
     <string name="about_debug">Отладочная сборка: работает медленнее релизной версии.</string>
     <string name="about_copy">Скопировать сведения</string>
     <string name="about_copied">Сведения скопированы</string>
+    <string name="about_frames_title">Кадры интерфейса</string>
+    <string name="about_frames">Всего %1$d · с опозданием: %2$s%% · дольше 50 мс: %3$d · самый долгий: %4$d мс · 9 из 10 — не дольше %5$d мс</string>
+    <string name="about_frames_none">Пока нечего показать</string>
+    <string name="about_frames_reset">Считать заново</string>
     <string name="about_crash">Скопировать отчёт о последнем сбое</string>
     <string name="about_sign">Подпись %1$s</string>
     <string name="about_sign_public">Общедоступный ключ из репозитория: обновление с такой подписью может сделать кто угодно.</string>
@@ -123,7 +127,10 @@
     <string name="backup_failed">Не удалось сохранить копию</string>
     <string name="restore_failed">Не удалось прочитать копию. Выберите файл, который сохранил List.</string>
     <string name="restore_title">Копия восстановлена</string>
-    <string name="restore_body">Добавлено: %1$d, обновлено: %2$d.\n\nФайлы, к которым List пока не имеет доступа, отмечены красным. Нажмите на такой файл и выберите «Указать»: название, папка и место чтения сохранятся.</string>
+    <string name="restore_files">Файлы: добавлено %1$d, обновлено %2$d.</string>
+    <string name="restore_music">Плейлисты: новых %1$d, дополнено %2$d. Избранное: новых %3$d.</string>
+    <string name="restore_skipped">Не поместилось плейлистов: %1$d (всего может быть %2$d).</string>
+    <string name="restore_hint">Файлы, к которым List пока не имеет доступа, отмечены красным. Нажмите на такой файл и выберите «Указать»: название, папка и место чтения сохранятся.</string>
     <string name="restore_nothing">Всё из этой копии уже есть в вашем списке.</string>
 
     <!-- Настройки чтения -->
@@ -452,6 +459,15 @@
     <string name="playlist_empty_body">Добавляйте песни через пункт «В плейлист…» в меню песни.</string>
     <string name="playlists_empty_title">Плейлистов пока нет</string>
     <string name="playlists_empty_body">Соберите список песен в дорогу, для тренировки или под настроение.</string>
+    <string name="playlist_default_name">Плейлист</string>
+    <string name="playlist_export">Экспорт в файл (.m3u8)</string>
+    <string name="playlist_exported">Плейлист сохранён</string>
+    <string name="playlist_export_failed">Не удалось сохранить плейлист</string>
+    <string name="playlist_import">Импорт из файла (.m3u8)</string>
+    <string name="playlist_import_failed">Не удалось прочитать файл. Выберите плейлист в формате .m3u или .m3u8.</string>
+    <string name="playlist_import_none">Ни одной песни из этого файла нет на этом устройстве.</string>
+    <string name="playlist_imported">«%1$s»: добавлено %2$d</string>
+    <string name="playlist_imported_missing">«%1$s»: добавлено %2$d, не найдено: %3$d</string>
 
     <!-- Player: the words of the song, the sleep timer, the sound -->
     <string name="player_lyrics">Текст песни</string>
@@ -497,4 +513,94 @@
     <string name="eq_acoustic">Акустика</string>
     <string name="eq_loudness">Тонкомпенсация</string>
     <string name="eq_custom">Своя</string>
+    <!-- Инструменты вкладки «Музыка»: теги нескольких песен, имена по тегам, обрезка -->
+    <string name="song_tags">Изменить теги</string>
+    <string name="song_rename">Переименовать по тегам</string>
+    <string name="song_trim">Обрезать</string>
+    <string name="page_tags">Теги всех этих песен</string>
+    <string name="page_rename">Переименовать все по тегам</string>
+    <string name="tag_access_old_android">Менять песни из вкладки «Музыка» можно на Android 11 и новее. Откройте файл на вкладке «Файлы» и измените теги там.</string>
+
+    <string name="batch_screen">Теги нескольких песен</string>
+    <string name="batch_count">Песен: %1$d</string>
+    <string name="batch_none_title">Нечего менять</string>
+    <string name="batch_none_body">Ни у одной из этих песен теги изменить нельзя: их файлы не читаются как звук с тегами.</string>
+    <string name="batch_intro">Записывается только то, что вы измените. Поле, которое вы не трогаете, у каждой песни остаётся своим.</string>
+    <string name="batch_skipped">Пропущено: %1$d (теги в них изменить нельзя)</string>
+    <string name="batch_different">Разные</string>
+    <string name="batch_will_clear">Будет очищено</string>
+    <string name="batch_clear_field">Очистить поле</string>
+    <string name="batch_numbering">Пронумеровать по порядку</string>
+    <string name="batch_number_from">С номера</string>
+    <string name="batch_number_total">Записать и общее число</string>
+    <string name="batch_order_title">Порядок песен</string>
+    <string name="batch_more">…и ещё %1$d</string>
+    <string name="batch_cover_have">С обложкой: %1$d из %2$d</string>
+    <string name="batch_cover_new">Эта картинка будет записана во все песни</string>
+    <string name="batch_cover_going">Обложка будет убрана из всех песен</string>
+    <string name="batch_cover_undo">Отменить</string>
+    <string name="batch_changes">Изменится файлов: %1$d из %2$d</string>
+    <string name="batch_saving">Сохраняю… %1$d из %2$d</string>
+    <string name="batch_stop">Остановить</string>
+    <string name="batch_stopped">Остановлено: остальные песни не тронуты.</string>
+    <string name="batch_done">Готово</string>
+    <string name="batch_done_trouble">Готово, но не всё</string>
+    <string name="batch_done_body">Сохранено: %1$d. Уже как нужно: %2$d. Не удалось: %3$d.</string>
+    <string name="batch_leave_title">Выйти без сохранения?</string>
+    <string name="batch_leave_body">То, что вы ввели, не записано в файлы.</string>
+    <string name="batch_denied">Без разрешения файлы изменить нельзя</string>
+    <string name="batch_old_android">Менять теги сразу у нескольких песен можно на Android 11 и новее.</string>
+
+    <string name="rename_screen">Имена по тегам</string>
+    <string name="rename_template">Шаблон имени</string>
+    <string name="rename_template_hint">Расширение каждого файла сохраняется</string>
+    <string name="rename_unusable">Добавьте хотя бы один тег, например {title}</string>
+    <string name="rename_same">Уже называется так</string>
+    <string name="rename_empty">Нет тегов для имени: останется как есть</string>
+    <string name="rename_will">Будет переименовано: %1$d из %2$d</string>
+    <string name="rename_apply">Переименовать</string>
+    <string name="rename_confirm_title">Переименовать файлы?</string>
+    <string name="rename_confirm_body">Новые имена получат файлы: %1$d. Избранное, история и плейлисты перейдут на новые имена.</string>
+    <string name="rename_old_android">Переименовывать файлы можно на Android 11 и новее.</string>
+    <string name="rename_done_body">Переименовано: %1$d. Не удалось: %2$d.</string>
+    <string name="rename_why_denied">нет разрешения изменить этот файл</string>
+    <string name="rename_why_refused">система не приняла это имя</string>
+    <string name="rename_why_other">не удалось переименовать</string>
+
+    <string name="trim_screen">Обрезка</string>
+    <string name="trim_loading">Изучаю файл…</string>
+    <string name="trim_wave_loading">Строю волну…</string>
+    <string name="trim_wave_missing">Волну этого файла построить не удалось. Фрагмент всё равно можно выбрать кнопками ниже.</string>
+    <string name="trim_cd_wave">Звук песни с началом и концом фрагмента; их можно двигать пальцем</string>
+    <string name="trim_unreadable">Звук этого файла не читается, поэтому обрезать его нельзя.</string>
+    <string name="trim_start">Начало</string>
+    <string name="trim_end">Конец</string>
+    <string name="trim_seconds">%1$s с</string>
+    <string name="trim_off">нет</string>
+    <string name="trim_fade_in">Плавное начало: %1$s</string>
+    <string name="trim_fade_out">Плавный конец: %1$s</string>
+    <string name="trim_play">Прослушать</string>
+    <string name="trim_stop">Стоп</string>
+    <string name="trim_preview_failed">Эту песню здесь не удаётся проиграть</string>
+    <string name="trim_note_mp3">Фрагмент вырезается без перекодирования: звук остаётся точно таким же. Края попадают на границы кадров MP3 (около 26 мс).</string>
+    <string name="trim_note_wav">Отсчёты копируются как есть; плавные края применяются прямо к ним.</string>
+    <string name="trim_note_m4a">Фрагмент копируется без перекодирования. Края попадают на границы пакетов AAC (около 23 мс).</string>
+    <string name="trim_note_fade">С плавными краями фрагмент перекодируется (AAC в M4A), поэтому качество чуть меняется.</string>
+    <string name="trim_note_other">Этот формат нельзя вырезать как есть: фрагмент перекодируется в AAC (M4A).</string>
+    <string name="trim_old_android">На этой версии Android фрагмент сохраняется через «Сохранить как…».</string>
+    <string name="trim_save_music">В музыку</string>
+    <string name="trim_save_as">Сохранить как…</string>
+    <string name="trim_working">Вырезаю фрагмент…</string>
+    <string name="trim_done_title">Сохранено</string>
+    <string name="trim_done_body">%1$s\nДлина %2$s, %3$s.</string>
+    <string name="trim_done_lossless">без потери качества</string>
+    <string name="trim_done_encoded">перекодировано в AAC</string>
+    <string name="trim_done_where">Папка: %1$s</string>
+    <string name="trim_done_leave">К музыке</string>
+    <string name="trim_done_more">Вырезать ещё</string>
+    <string name="trim_failed_title">Фрагмент не сделан</string>
+    <string name="trim_why_open">Файл не открывается.</string>
+    <string name="trim_why_codec">Телефон не смог обработать звук этого файла.</string>
+    <string name="trim_why_empty">В выбранном фрагменте нет звука.</string>
+    <string name="trim_why_write">Не удалось записать новый файл. Проверьте, есть ли свободное место.</string>
 </resources>

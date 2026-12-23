@@ -545,4 +545,134 @@ class PlaylistsTest {
         assertEquals("Road", found.first())
         assertEquals(listOf("Road", "Roadie", "My road", "Other road"), found)
     }
+
+    // ---- bringing in the lists of a backup ----
+
+    private fun incoming(id: String, name: String, vararg keys: String, created: Long = 11L, changed: Long = 22L) =
+        UserPlaylist(id, name, created, changed, keys.toList())
+
+    @Test
+    fun aListOfABackupIsMadeWithItsNameSongsAndTimes() {
+        val l = lists()
+        val r = l.merge(listOf(incoming("old1", "Road", "a", "b", "c")))
+        assertEquals(1, r.created)
+        assertEquals(0, r.extended)
+        assertEquals(3, r.songs)
+        val got = l.get("old1")!!
+        assertEquals("Road", got.name)
+        assertEquals(listOf("a", "b", "c"), got.keys)
+        assertEquals(11L, got.created)
+        assertEquals(22L, got.changed)
+    }
+
+    @Test
+    fun aListThatIsHereAlreadyGetsOnlyTheSongsItLacks() {
+        val l = lists()
+        val mine = l.create("Road", listOf("a", "x"))!!
+        val r = l.merge(listOf(incoming("other", "road", "x", "b", "a", "c")))
+        assertEquals(0, r.created)
+        assertEquals(1, r.extended)
+        assertEquals(2, r.songs)
+        assertEquals(1, l.count)
+        assertEquals(listOf("a", "x", "b", "c"), l.get(mine.id)!!.keys)
+        assertEquals("Road", l.get(mine.id)!!.name)
+    }
+
+    @Test
+    fun aListIsFoundByItsIdEvenWhenItWasRenamed() {
+        val l = lists()
+        val mine = l.create("Renamed", listOf("a"))!!
+        val r = l.merge(listOf(incoming(mine.id, "Old name", "a", "b")))
+        assertEquals(1, l.count)
+        assertEquals(1, r.extended)
+        assertEquals(listOf("a", "b"), l.get(mine.id)!!.keys)
+        assertEquals("Renamed", l.get(mine.id)!!.name)
+    }
+
+    @Test
+    fun theSameBackupBroughtInTwiceChangesNothingTheSecondTime() {
+        val l = lists()
+        val b = listOf(incoming("p1", "One", "a", "b"), incoming("p2", "Two"))
+        assertFalse(l.merge(b).nothing)
+        val again = l.merge(b)
+        assertTrue(again.nothing)
+        assertEquals(2, l.count)
+    }
+
+    @Test
+    fun aTakenIdMeansTheSameListAndAFreeIdIsKept() {
+        val l = lists()
+        l.create("Mine", listOf("a"))
+        // The id "id1" is the one that the first list was given; a list with another name that claims it is the same list for the merge.
+        val r = l.merge(listOf(incoming("id1", "Theirs", "z")))
+        assertEquals(1, r.extended)
+        assertEquals(1, l.count)
+        // A list whose id is free keeps it, and one that comes twice under one id is one list.
+        val r2 = l.merge(listOf(incoming("free", "Free", "a"), incoming("free", "Free again", "b")))
+        assertEquals(1, r2.created)
+        assertEquals(1, r2.extended)
+        assertEquals(listOf("a", "b"), l.get("free")!!.keys)
+    }
+
+    @Test
+    fun aListThatCannotBeKeptIsLeftOutAndCounted() {
+        val l = lists()
+        val many = (1..MAX_PLAYLISTS + 3).map { incoming("i$it", "List $it", "k$it") }
+        val r = l.merge(many)
+        assertEquals(MAX_PLAYLISTS, l.count)
+        assertEquals(MAX_PLAYLISTS, r.created)
+        assertEquals(3, r.skipped)
+        // A list that is here already still gets its songs when there is no room for new ones.
+        val r2 = l.merge(listOf(incoming("i1", "List 1", "extra"), incoming("n", "New one", "q")))
+        assertEquals(1, r2.extended)
+        assertEquals(1, r2.skipped)
+        assertTrue(l.get("i1")!!.keys.contains("extra"))
+    }
+
+    @Test
+    fun aBackupListIsKeptWithinTheSongLimitAndWithoutUnwritableKeys() {
+        val l = lists()
+        val keys = (1..MAX_PLAYLIST_SONGS + 10).map { "s$it" } + listOf("bad\tkey", " ")
+        l.merge(listOf(UserPlaylist("big", "Big", 0L, 0L, keys)))
+        assertEquals(MAX_PLAYLIST_SONGS, l.get("big")!!.size)
+        l.merge(listOf(UserPlaylist("big", "Big", 0L, 0L, listOf("more"))))
+        assertEquals(MAX_PLAYLIST_SONGS, l.get("big")!!.size)
+    }
+
+    @Test
+    fun whatWasBroughtInSurvivesAReload() {
+        val store = MapStore()
+        lists(store).merge(listOf(incoming("p1", "One", "a", "b")))
+        val again = lists(store)
+        assertEquals(listOf("a", "b"), again.get("p1")!!.keys)
+    }
+
+    // ---- renamed files
+
+    @Test
+    fun theSongsOfRenamedFilesKeepTheirPlaceInEveryList() {
+        val store = MapStore()
+        val l = lists(store)
+        val a = l.create("A", listOf("x", "old1", "y"))!!
+        val b = l.create("B", listOf("old1", "old2"))!!
+        val c = l.create("C", listOf("z"))!!
+        val changedBefore = l.get(a.id)!!.changed
+        assertEquals(3, l.rekey(mapOf("old1" to "new1", "old2" to "new2")))
+        assertEquals(listOf("x", "new1", "y"), l.get(a.id)!!.keys)
+        assertEquals(listOf("new1", "new2"), l.get(b.id)!!.keys)
+        assertEquals(listOf("z"), l.get(c.id)!!.keys)
+        assertEquals(changedBefore, l.get(a.id)!!.changed)
+        assertEquals(listOf("x", "new1", "y"), lists(store).get(a.id)!!.keys)
+        assertTrue(l.containing("old1").isEmpty())
+        assertEquals(setOf(a.id, b.id), l.containing("new1").toSet())
+    }
+
+    @Test
+    fun aSongInAListUnderBothKeysStaysOnce() {
+        val l = lists()
+        val a = l.create("A", listOf("new", "p", "old"))!!
+        assertEquals(1, l.rekey(mapOf("old" to "new")))
+        assertEquals(listOf("new", "p"), l.get(a.id)!!.keys)
+        assertEquals(0, l.rekey(mapOf("nothing" to "x")))
+    }
 }
